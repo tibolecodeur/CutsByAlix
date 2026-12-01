@@ -21,18 +21,50 @@ const SWAG_WIDTH = 72;
 const WIRE_LOW_X = 36;
 const WIRE_ABOVE_PAGE = 36 - 12.5;
 
-/** Teinte, reflet, fil (px), diamètre (px), amplitude (°), durée (s), décalage (s). */
+/**
+ * Boules en verre laqué (version « réaliste » demandée par Alix le 2026-12-01) : teinte
+ * claire (reflet de la lumière), teinte de base, ombre profonde (côté opposé à la lumière) ;
+ * fil (px), diamètre (px), amplitude (°), durée (s), décalage (s).
+ */
 const BAUBLES = [
-  { base: "#d62828", light: "#ff9c8f", string: 14, size: 34, amp: 6, duration: 3.6, delay: -0.4 },
-  { base: "#f2b705", light: "#fff1b0", string: 30, size: 26, amp: 8, duration: 2.9, delay: -2.1 },
-  { base: "#1e8e3e", light: "#9be3a8", string: 6, size: 30, amp: 5, duration: 3.3, delay: -1.2 },
+  {
+    light: "#ff8a7a",
+    base: "#c8161d",
+    deep: "#4a0508",
+    string: 14,
+    size: 34,
+    amp: 6,
+    duration: 3.6,
+    delay: -0.4,
+  },
+  {
+    light: "#fff0b3",
+    base: "#d9a011",
+    deep: "#5a3a02",
+    string: 30,
+    size: 26,
+    amp: 8,
+    duration: 2.9,
+    delay: -2.1,
+  },
+  {
+    light: "#7fe0a0",
+    base: "#127a38",
+    deep: "#032612",
+    string: 6,
+    size: 30,
+    amp: 5,
+    duration: 3.3,
+    delay: -1.2,
+  },
 ] as const;
 
-/** Étoiles dorées : position (px) par rapport à la première boule, taille, décalage (s). */
+/** Reflets de lumière (étoiles d'avant) : position (px) par rapport à la première boule,
+ *  taille, décalage (s). */
 const STARS = [
-  { dx: -34, top: 62, size: 12, delay: 0 },
-  { dx: 40, top: 86, size: 9, delay: -0.7 },
-  { dx: 176, top: 70, size: 11, delay: -1.3 },
+  { dx: -34, top: 62, size: 14, delay: 0 },
+  { dx: 40, top: 86, size: 10, delay: -0.7 },
+  { dx: 176, top: 70, size: 12, delay: -1.3 },
 ] as const;
 
 /** Placement par défaut (écran de 375 px) avant la mesure, et dans les tests (jsdom). */
@@ -49,57 +81,97 @@ function anchorsFor(columnRight: number): number[] {
   return [first, first + 1, first + 2].map((k) => WIRE_LOW_X + k * SWAG_WIDTH);
 }
 
+/**
+ * Boule de Noël en verre : ombrage sphérique (lumière en haut à gauche, ombre profonde en bas
+ * à droite), lumière renvoyée sur le bord opposé, reflet net d'une fenêtre, attache en métal
+ * doré strié avec son anneau. Aucun contour : le volume vient uniquement des dégradés.
+ */
 function Bauble({
-  base,
   light,
+  base,
+  deep,
   size,
   id,
 }: {
-  base: string;
   light: string;
+  base: string;
+  deep: string;
   size: number;
   id: string;
 }) {
   return (
-    <svg width={size} height={size + 6} viewBox="0 0 40 46" className="block">
+    <svg width={size} height={size + 8} viewBox="0 0 40 48" className="block overflow-visible">
       <defs>
-        <radialGradient id={id} cx="35%" cy="38%" r="70%">
+        <radialGradient id={`${id}-glass`} cx="36%" cy="34%" r="72%" fx="32%" fy="30%">
           <stop offset="0%" stopColor={light} />
-          <stop offset="55%" stopColor={base} />
-          <stop offset="100%" stopColor={base} stopOpacity="0.8" />
+          <stop offset="30%" stopColor={base} />
+          <stop offset="78%" stopColor={deep} />
+          <stop offset="100%" stopColor={deep} />
         </radialGradient>
+        {/* Lumière renvoyée par la pièce sur le bas de la boule. */}
+        <radialGradient id={`${id}-bounce`} cx="68%" cy="86%" r="40%">
+          <stop offset="0%" stopColor={light} stopOpacity="0.55" />
+          <stop offset="100%" stopColor={light} stopOpacity="0" />
+        </radialGradient>
+        {/* Reflet net (fenêtre) : blanc franc qui s'estompe. */}
+        <radialGradient id={`${id}-shine`} cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="70%" stopColor="#ffffff" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        {/* Métal doré de l'attache, strié verticalement. */}
+        <linearGradient id={`${id}-cap`} x1="0" x2="1">
+          <stop offset="0%" stopColor="#6b4e12" />
+          <stop offset="30%" stopColor="#f3d27a" />
+          <stop offset="55%" stopColor="#b48a2c" />
+          <stop offset="80%" stopColor="#f8e3a3" />
+          <stop offset="100%" stopColor="#5c420e" />
+        </linearGradient>
       </defs>
-      {/* Attache métallique. */}
-      <rect x="15" y="0" width="10" height="7" rx="1.5" fill="#c9c9c9" />
-      <rect x="15" y="5" width="10" height="2" fill="#8f8f8f" />
-      {/* Boule, frise et reflet. */}
-      <circle cx="20" cy="26" r="19" fill={`url(#${id})`} />
-      <path
-        d="M3 24 C 12 30, 28 30, 37 24"
-        stroke="#ffffff"
-        strokeOpacity="0.55"
-        strokeWidth="2"
-        fill="none"
-      />
+      {/* Anneau de l'attache. */}
+      <ellipse cx="20" cy="2.6" rx="2.4" ry="2.2" fill="none" stroke="#a7822a" strokeWidth="1" />
+      {/* Boule. */}
+      <circle cx="20" cy="28" r="19" fill={`url(#${id}-glass)`} />
+      <circle cx="20" cy="28" r="19" fill={`url(#${id}-bounce)`} />
+      {/* Reflet principal (fenêtre), et petit point de lumière. */}
       <ellipse
-        cx="13"
-        cy="18"
-        rx="4"
-        ry="6"
-        fill="#ffffff"
-        fillOpacity="0.45"
-        transform="rotate(-25 13 18)"
+        cx="13.2"
+        cy="19.5"
+        rx="4.6"
+        ry="6.6"
+        fill={`url(#${id}-shine)`}
+        transform="rotate(-32 13.2 19.5)"
       />
+      <circle cx="10.6" cy="27.4" r="1.1" fill="#ffffff" fillOpacity="0.6" />
+      {/* Attache : collerette et stries. */}
+      <path d="M14.6 6.2h10.8l-0.6 5.6h-9.6z" fill={`url(#${id}-cap)`} />
+      <g stroke="#5c420e" strokeOpacity="0.55" strokeWidth="0.5">
+        <path d="M17 6.4v5.2M19.4 6.4v5.3M21.8 6.4v5.3M24 6.4v5.2" />
+      </g>
+      <ellipse cx="20" cy="11.8" rx="4.9" ry="1" fill="#000000" fillOpacity="0.25" />
     </svg>
   );
 }
 
-function Star({ size }: { size: number }) {
+/**
+ * Reflet de lumière qui scintille dans le décor (remplace les étoiles plates) : point
+ * lumineux doré et quatre rayons fins qui s'effilent, comme un reflet sur une guirlande.
+ */
+function Star({ size, id }: { size: number; id: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className="block">
+      <defs>
+        <radialGradient id={id}>
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="25%" stopColor="#ffe08a" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="#e0a400" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="12" cy="12" r="6" fill={`url(#${id})`} />
       <path
-        d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z"
-        fill="#f2b705"
+        d="M12 0.5 L12.7 11.3 L23.5 12 L12.7 12.7 L12 23.5 L11.3 12.7 L0.5 12 L11.3 11.3 Z"
+        fill="#e9b52a"
+        fillOpacity="0.85"
       />
     </svg>
   );
@@ -149,7 +221,7 @@ export function ChristmasBaubles() {
             } as CSSProperties
           }
         >
-          <Star size={star.size} />
+          <Star size={star.size} id={`glint-${index}`} />
         </span>
       ))}
       {BAUBLES.map((bauble, index) => (
@@ -167,14 +239,15 @@ export function ChristmasBaubles() {
           }
         >
           {/* Crochet posé sur le fil de la guirlande, puis le fil de la boule. */}
-          <span className="block size-[5px] -translate-y-[2px] rounded-full border border-[#8f8f8f]" />
+          <span className="block size-[5px] -translate-y-[2px] rounded-full border border-[#a7822a]" />
           <span
-            className="block w-px bg-ink/40"
+            className="block w-px bg-[#b8933a]/80"
             style={{ height: `calc(${bauble.string}px + var(--bauble-extra, 0px))` }}
           />
           <Bauble
-            base={bauble.base}
             light={bauble.light}
+            base={bauble.base}
+            deep={bauble.deep}
             size={bauble.size}
             id={`bauble-${index}`}
           />

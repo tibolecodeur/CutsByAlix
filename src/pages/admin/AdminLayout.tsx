@@ -4,6 +4,7 @@ import { ErrorMessage, LoadingMessage } from "@/components/StatusMessage";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { getAdminSession, onAdminSignedOut, signOut } from "@/features/admin/auth";
 import { forgetThisPushDevice } from "@/features/admin/push";
+import { MusicToggle } from "@/features/music/MusicToggle";
 import { useAsync } from "@/lib/useAsync";
 import { AdminHead } from "@/pages/admin/AdminHead";
 import type { AdminContext } from "@/pages/admin/useAdmin";
@@ -113,6 +114,7 @@ export function AdminLayout() {
               ))}
             </ul>
           </nav>
+          <MusicToggle />
         </div>
       </header>
       {/* Marge basse sur mobile : le contenu ne finit pas caché sous la barre de navigation. */}

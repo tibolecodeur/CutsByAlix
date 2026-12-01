@@ -7,6 +7,13 @@ Ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Musique de fond sur tout le site (vitrine et admin), à volume doux, en boucle. Elle démarre
+  dès l'arrivée si le navigateur l'autorise, sinon au premier toucher ; un bouton haut-parleur
+  dessiné dans l'en-tête la coupe ou la relance, et le choix est mémorisé.
+- Noël plus réaliste (demande d'Alix) : neige duveteuse en trois profondeurs, poussée par un
+  vent léger ; guirlande d'ampoules C9 en verre teinté sur fil torsadé, qui s'assombrissent au
+  lieu de pâlir ; boules en verre avec reflets et attache dorée ; bonnet en velours ombré avec
+  fourrure duveteuse, sans contour noir.
 - Noël, suite : nouveau bonnet de Père Noël, style dessin, posé sur le « C » du logo (on le
   retire après les fêtes avec `SHOW_CHRISTMAS_HAT = false`) ; boules de Noël qui se balancent
   et étoiles qui scintillent en haut des pages réserver, annuler, conditions et pages légales.
