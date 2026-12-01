@@ -11,7 +11,7 @@
  * toucher, clic ou touche du clavier, n'importe où sur la page. Le bouton de l'en-tête la
  * coupe ou la relance ; le choix « coupée » est mémorisé dans le navigateur.
  *
- * Volume : le fichier est DÉJÀ enregistré doucement (-26 LUFS, baissé de 16 dB), car
+ * Volume : le fichier est DÉJÀ enregistré doucement (-36 LUFS, baissé de 26 dB ; -10 dB le 2026-12-01 = deux fois moins fort à l'oreille), car
  * Safari sur iPhone ignore `audio.volume`. Le fondu d'entrée ne joue donc qu'ailleurs.
  */
 
