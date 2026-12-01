@@ -63,14 +63,14 @@ describe("Décorations de Noël dans le gabarit public", () => {
 });
 
 describe("Snowfall", () => {
-  it("64 flocons, dont 28 masqués sur mobile ; ne capte ni clic ni doigt", () => {
+  it("56 flocons, dont 26 masqués sur mobile ; ne capte ni clic ni doigt", () => {
     stubReducedMotion(false);
     render(<Snowfall />);
     const layer = screen.getByTestId("snowfall");
     expect(layer).toHaveClass("pointer-events-none");
     const flakes = layer.querySelectorAll(".snowflake");
-    expect(flakes).toHaveLength(64);
-    expect(layer.querySelectorAll(".snowflake.hidden")).toHaveLength(28);
+    expect(flakes).toHaveLength(56);
+    expect(layer.querySelectorAll(".snowflake.hidden")).toHaveLength(26);
   });
 });
 
