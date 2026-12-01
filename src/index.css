@@ -347,25 +347,36 @@
   }
 }
 
-/* Ampoules : un calque par couleur, seule son opacité est animée (carte graphique). Chaque
- * couleur s'allume et s'éteint à son propre rythme (--blink-duration, --twinkle-delay) :
- * les couleurs se relaient comme sur une vraie guirlande. Allumage et extinction rapides,
- * puis l'ampoule reste allumée (ou éteinte) un moment. Mouvements réduits : la règle globale
- * arrête l'animation, qui revient à l'opacité 1 (ampoules allumées, fixes). */
+/* Ampoules : un calque « allumé » par couleur et par rythme, seule son opacité est animée
+ * (carte graphique). Sous ce calque, l'ampoule éteinte (verre teinté sombre) reste dessinée :
+ * une ampoule qui s'éteint s'assombrit, elle ne disparaît pas. Comme une vraie guirlande :
+ * allumée la plupart du temps, extinction et rallumage en fondu (le filament refroidit et
+ * chauffe), avec une petite baisse de lumière irrégulière. Mouvements réduits : la règle
+ * globale arrête l'animation, qui revient à l'opacité 1 (ampoules allumées, fixes). */
 @utility garland-layer {
   will-change: opacity;
-  animation: bulb-blink var(--blink-duration, 2.8s) ease-in-out var(--twinkle-delay, 0s) infinite;
+  animation: bulb-blink var(--blink-duration, 5s) ease-in-out var(--twinkle-delay, 0s) infinite;
 }
 
 @keyframes bulb-blink {
   0%,
+  30% {
+    opacity: 1;
+  }
+  36% {
+    opacity: 0.82;
+  }
   42% {
     opacity: 1;
   }
-  50%,
-  92% {
-    opacity: 0.22;
+  56% {
+    opacity: 1;
   }
+  64%,
+  74% {
+    opacity: 0.06;
+  }
+  84%,
   100% {
     opacity: 1;
   }

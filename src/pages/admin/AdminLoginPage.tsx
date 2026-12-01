@@ -8,6 +8,7 @@ import { PasswordField } from "@/components/PasswordField";
 import { Section } from "@/components/Section";
 import { ErrorMessage } from "@/components/StatusMessage";
 import { AdminAuthError, getAdminSession, signIn } from "@/features/admin/auth";
+import { MusicToggle } from "@/features/music/MusicToggle";
 import { useAsync } from "@/lib/useAsync";
 import { AdminHead } from "@/pages/admin/AdminHead";
 
@@ -74,6 +75,10 @@ export function AdminLoginPage() {
     <main id="contenu" tabIndex={-1} className="min-h-dvh pt-[env(safe-area-inset-top)]">
       <AdminHead />
       <PageMeta title="Espace admin" description="Connexion à l'espace d'administration." />
+      {/* Musique de fond : bouton pour la couper, en haut à droite. */}
+      <div className="mx-auto flex max-w-6xl justify-end px-safe">
+        <MusicToggle />
+      </div>
       <Section>
         <h1>Espace admin</h1>
       </Section>

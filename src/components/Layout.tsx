@@ -4,6 +4,7 @@ import { ChristmasGarland } from "@/components/christmas/ChristmasGarland";
 import { Snowfall } from "@/components/christmas/Snowfall";
 import { NavMenu } from "@/components/NavMenu";
 import { useScrollToHash } from "@/components/useScrollToHash";
+import { MusicToggle } from "@/features/music/MusicToggle";
 import { useChristmasSeason } from "@/features/seasonal/useChristmasSeason";
 import { cx } from "@/lib/cx";
 import { useScrolledPast } from "@/lib/useScrolledPast";
@@ -83,6 +84,9 @@ export function Layout() {
           >
             CutsByAlix
           </NavLink>
+
+          {/* Musique de fond : à gauche du menu sur mobile, en fin de barre à partir de md. */}
+          <MusicToggle className="ml-auto md:order-last md:ml-2" />
 
           <button
             ref={menuButtonRef}
