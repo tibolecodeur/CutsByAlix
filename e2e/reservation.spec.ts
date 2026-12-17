@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import {
@@ -599,6 +600,31 @@ test("confirmation : si la copie est refusée, la page propose de copier à la m
   await page.getByRole("button", { name: "Copier le lien" }).click();
   await expect(page.getByRole("status").filter({ hasText: /Copie impossible/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Copier le lien" })).toBeVisible();
+});
+
+test("confirmation : « Ajouter à mon agenda » télécharge le RDV, sans le lien d'annulation", async ({
+  page,
+}) => {
+  await reserverJusquALaConfirmation(page);
+  const [creneau] = slotsFor(firstDayWithSlots());
+
+  const bouton = page.getByRole("button", { name: "Ajouter à mon agenda" });
+  expect((await bouton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const [telechargement] = await Promise.all([page.waitForEvent("download"), bouton.click()]);
+
+  expect(telechargement.suggestedFilename()).toBe(`cutsbyalix-rdv-${firstDayWithSlots()}.ics`);
+  const chemin = await telechargement.path();
+  const contenu = (await readFile(chemin, "utf8")).replace(/\r\n /g, "");
+  const enIcs = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  expect(contenu).toContain(`DTSTART:${enIcs(creneau!.starts_at)}`);
+  expect(contenu).toContain(`DTEND:${enIcs(creneau!.ends_at)}`);
+  expect(contenu).toContain("SUMMARY:Coupe – CutsByAlix");
+  expect(contenu).toContain("LOCATION:Les Ponts-de-Cé");
+  expect(contenu).toContain("TRIGGER:-PT2H");
+  // Le lien d'annulation ne doit jamais finir dans un agenda synchronisé dans le cloud.
+  expect(contenu).not.toContain(TOKEN);
+  expect(contenu).not.toContain("/annuler");
+  await expect(page.getByRole("status").filter({ hasText: "Fichier prêt" })).toBeVisible();
 });
 
 /**
