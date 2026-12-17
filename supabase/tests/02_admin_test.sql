@@ -58,7 +58,7 @@ values ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-0000000
 -- Utilisateur connecté mais PAS admin.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 
 select throws_ok('select count(*) from public.bookings', '42501', null,
   'non-admin connecté : aucun droit sur les réservations');
@@ -85,7 +85,7 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 reset role;
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 
 -- Depuis la consigne 19 : réservations lues et annulées par les fonctions admin seulement
 -- (admin_list_bookings, admin_get_booking, admin_cancel_booking, testées dans 14).

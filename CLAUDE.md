@@ -71,20 +71,29 @@ Décisions de design validées : @docs/DESIGN.md
 - Un créneau ne peut JAMAIS être réservé deux fois : contrainte d'exclusion PostgreSQL
   (`btree_gist`, `tstzrange(starts_at, ends_at)`) sur les réservations confirmées. Le front ne suffit pas.
 - Une réservation doit tomber entièrement dans une disponibilité publiée par le barber.
-- Client sans compte : prénom, nom, téléphone et/ou email. Rien d'autre (minimisation RGPD).
+- Compte client OBLIGATOIRE pour réserver (ADR 0016) : connexion sans mot de passe, par code
+  à 6 chiffres reçu par e-mail. Profil : prénom, nom, téléphone facultatif, + l'e-mail du
+  compte. Rien d'autre (minimisation RGPD). Compte supprimé 2 ans après son dernier RDV.
 - Paiement sur place en liquide : aucun paiement en ligne.
-- Annulation client via un lien contenant un `cancel_token` (uuid aléatoire), jamais via l'id.
+- Annulation client via un lien contenant un `cancel_token` (uuid aléatoire), jamais via l'id
+  pour l'anonyme. Depuis son compte, le client annule par l'id (`cancel_my_booking`), toujours
+  vérifié contre `auth.uid()` (ADR 0016).
 
 ## Sécurité (Supabase)
 
 - RLS activé sur TOUTES les tables, sans exception.
 - Le public (anon) ne lit JAMAIS les tables des réservations ni des lieux. Il passe uniquement par
-  des fonctions RPC `security definer` : `get_available_slots`, `create_booking`, `get_booking`,
-  `cancel_booking` (validation complète côté SQL). L'adresse privée d'un lieu n'est visible que
+  des fonctions RPC `security definer` : `get_available_slots`, `get_available_days`,
+  `get_booking`, `cancel_booking` (validation complète côté SQL). Réserver demande un compte :
+  `create_my_booking` et les autres fonctions `*_my_*` (authenticated, identité = `auth.uid()`).
+  « Connecté » ne veut PAS dire admin : toute fonction ouverte à `authenticated` vérifie
+  `private.is_admin()` ou `auth.uid()`. L'adresse privée d'un lieu n'est visible que
   par le porteur d'un `cancel_token` (create_booking / get_booking) et par l'admin.
 - Aucun droit implicite : chaque GRANT / REVOKE est écrit dans les migrations. Règles métier
   réglables (délais, limites) : uniquement dans `private.settings()`.
-- Admin = utilisateur listé dans la table `admins`. Inscriptions publiques désactivées dans Supabase Auth.
+- Admin = utilisateur listé dans la table `admins` ET connecté par mot de passe (claim `amr`,
+  `private.is_admin()`). Inscriptions ouvertes pour les clients (code e-mail), avec confirmation
+  de l'e-mail obligatoire (ADR 0016).
 - Seule la clé `anon` va dans le front (`VITE_SUPABASE_ANON_KEY`). La clé `service_role` n'apparaît
   jamais dans `src/` ni dans un commit.
 - Anti-spam sur le formulaire : champ honeypot + limite de réservations par téléphone/email.

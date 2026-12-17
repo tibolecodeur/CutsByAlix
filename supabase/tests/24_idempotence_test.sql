@@ -6,6 +6,12 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
+-- Compte obligatoire (ADR 0016) : create_booking n'est plus exécutable par anon. Ce fichier
+-- teste la LOGIQUE de réservation, commune à create_my_booking (qui appelle la même fonction
+-- privée) : le droit est rendu le temps du test, annulé par le rollback final.
+grant execute on function public.create_booking(
+  uuid, timestamptz, uuid, text, text, text, text, text, uuid) to anon;
+
 select plan(26);
 
 truncate public.bookings, public.availabilities, public.locations, public.services,
@@ -178,12 +184,14 @@ returns table (
   slot_step interval, min_notice interval, max_advance interval, cancel_notice interval,
   max_future_bookings integer, data_retention interval, gallery_max_items integer,
   request_replay_window interval, push_max_devices integer,
-  push_max_per_hour integer, max_bookings_per_hour integer, max_bookings_per_day integer
+  push_max_per_hour integer, max_bookings_per_hour integer, max_bookings_per_day integer,
+  account_retention interval, incomplete_account_retention interval
 )
 language sql stable set search_path = ''
 as $$
   select interval '70 minutes', interval '0 minutes', interval '28 days', interval '24 hours',
-         2, interval '8 months', 60, interval '30 minutes', 5, 10, 6, 20;
+         2, interval '8 months', 60, interval '30 minutes', 5, 10, 6, 20,
+         interval '2 years', interval '7 days';
 $$;
 select isnt(
   (select cancel_token from private.create_booking_at(

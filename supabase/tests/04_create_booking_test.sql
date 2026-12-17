@@ -14,6 +14,12 @@ begin
   end loop;
 end $$;
 
+-- Compte obligatoire (ADR 0016) : create_booking n'est plus exécutable par anon. Ce fichier
+-- teste la LOGIQUE de réservation, commune à create_my_booking (qui appelle la même fonction
+-- privée) : le droit est rendu le temps du test, annulé par le rollback final.
+grant execute on function public.create_booking(
+  uuid, timestamptz, uuid, text, text, text, text, text, uuid) to anon;
+
 select plan(32);
 
 truncate public.bookings, public.availabilities, public.locations, public.services,
