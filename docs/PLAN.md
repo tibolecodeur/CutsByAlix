@@ -172,10 +172,14 @@ dans Claude Code). Claude coche les cases quand une étape est terminée et vali
         `create_booking` fermé, admin seulement par mot de passe (`amr`), fiches admin, purge
         2 ans / 7 jours, Auth par code e-mail (`config.toml`, modèle en français). pgTAP 31 +
         tests adaptés ; parcours réel vérifié en local (code lu dans Mailpit).
-  - [ ] **B. Front client** : connexion par code dans /reserver, profil, /compte (mes RDV,
-        annuler, agenda, supprimer mon compte), captcha Turnstile sur la demande de code
-        (décidé le 2026-12-17). À livrer AVEC A (le front actuel appelle `create_booking`,
-        désormais fermé) : A et B poussés ensemble.
+  - [x] **B. Front client** : étape 3 « Ton compte » dans /reserver (e-mail → code → profil
+        à la 1re fois, « Ce n'est pas moi »), récapitulatif avec le profil, confirmation qui
+        renvoie vers le compte (le lien d'annulation reste) ; /compte (mes RDV, annuler en deux
+        temps, agenda, historique, mes informations, déconnexion, suppression du compte) ; lien
+        « Mon compte » dans le menu ; captcha Turnstile sur la demande de code (CSP mise à
+        jour, widget redessiné après chaque essai). Ancienne réservation anonyme retirée du
+        front. Vitest + e2e (`e2e/compte.spec.ts`, faux Supabase Auth `mockCustomerAuth`).
+        À livrer AVEC A (le front d'avant appelait `create_booking`, désormais fermé).
   - [ ] **C. Admin clients** : /admin/clients et fiche.
   - [ ] **D. RGPD, docs, mise en ligne** : confidentialité (compte, 2 ans, Cloudflare
         Turnstile), conditions, README, DEPLOIEMENT (domaine + SMTP obligatoires,

@@ -57,16 +57,25 @@ export function ConfirmationStep({ receipt, focusOnMount }: ConfirmationStepProp
         <AddToCalendarButton event={receipt} />
       </section>
 
-      <section aria-labelledby="cancel-link-title" className="flex flex-col gap-3">
-        <h3 id="cancel-link-title">Ton lien d'annulation</h3>
+      {/* Compte client (ADR 0016) : le RDV y est enregistré, on peut l'y retrouver et l'annuler. */}
+      <section aria-labelledby="account-title" className="flex flex-col gap-3">
+        <h3 id="account-title">Dans ton compte</h3>
         <p className="font-semibold">
-          Tu ne recevras pas d'e-mail de confirmation : copie ce lien ou fais une capture d'écran de
-          cette page.
+          Ton rendez-vous est enregistré dans ton compte : tu peux l'y retrouver et l'annuler en
+          ligne, jusqu'à {BOOKING_RULES.cancelNoticeHours} h avant.
         </p>
         <p>
-          C'est le seul moyen d'annuler en ligne, jusqu'à {BOOKING_RULES.cancelNoticeHours} h avant
-          le rendez-vous. Ne le partage pas. Lien perdu ? Écris à Alix sur Instagram (lien plus bas)
-          : le rendez-vous pourra être annulé pour toi.
+          <Link to="/compte" className="link inline-flex min-h-tap items-center">
+            Voir mon compte
+          </Link>
+        </p>
+      </section>
+
+      <section aria-labelledby="cancel-link-title" className="flex flex-col gap-3">
+        <h3 id="cancel-link-title">Ton lien d'annulation</h3>
+        <p>
+          Il permet aussi d'annuler, sans te connecter. Ne le partage pas. Lien perdu ? Il reste ton
+          compte, ou écris à Alix sur Instagram (lien plus bas).
         </p>
         <p
           id="cancel-link-url"

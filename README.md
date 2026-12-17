@@ -15,8 +15,9 @@ par virement** : aucun paiement en ligne.
 | Voir les prestations et les tarifs        | Publier ses plages de disponibilité   |
 | Parcourir la galerie des créations        | Consulter et annuler les rendez-vous  |
 | Réserver un créneau en moins d'une minute | Gérer la galerie depuis son téléphone |
-| Annuler via un lien personnel             | Activer / désactiver des prestations  |
-|                                           | Notification à chaque réservation     |
+| Compte client, connexion par code e-mail  | Activer / désactiver des prestations  |
+| Mes RDV, historique, agenda (.ics)        | Notification à chaque réservation     |
+| Annuler depuis son compte ou par le lien  |                                       |
 
 ## Stack
 
@@ -57,6 +58,8 @@ cp .env.example .env.local
 # (Supabase > Project Settings > API). Sans elles, le site démarre quand même et affiche
 # « Impossible de charger les prestations pour le moment ». Les tests n'en ont pas besoin :
 # Vitest les force à vide, Playwright utilise des valeurs factices et simule Supabase.
+# VITE_TURNSTILE_SITE_KEY (facultative en local) : clé de site Cloudflare Turnstile, le
+# captcha de la demande de code de connexion (ADR 0016). Vide = pas de captcha.
 
 # Navigateurs pour les tests end-to-end (Chromium = Android et desktop, WebKit = iPhone)
 npx playwright install chromium webkit
@@ -152,7 +155,8 @@ Squelette en place : structure et textes provisoires, sans style ni appel à la 
 | Route                        | Page                                                                                    |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
 | `/`                          | Accueil, une seule longue page : `#accueil`, `#prestations`, `#galerie`, `#reserver`    |
-| `/reserver`                  | Parcours de réservation (prestation, jour, créneau, coordonnées, consentement)          |
+| `/reserver`                  | Parcours de réservation (prestation, jour, créneau, compte, récapitulatif)              |
+| `/compte`                    | Compte client : connexion par code, mes RDV, historique, mes informations (ADR 0016)    |
 | `/annuler`                   | Annulation via le lien personnel (`#<jeton>`)                                           |
 | `/admin/connexion`           | Connexion de l'espace admin (compte créé à la main : `docs/ADMIN-COMPTE.md`)            |
 | `/admin/…`                   | Espace admin : redirige vers la connexion sans session admin, PWA (`admin.webmanifest`) |
@@ -172,7 +176,8 @@ src/
 ├── components/       composants réutilisables
 │   └── ui/           composants shadcn/ui (code copié, modifiable)
 ├── features/         logique métier, par fonctionnalité
-│   ├── booking/      créneaux, réservation, annulation (data.ts, validation.ts)
+│   ├── booking/      créneaux, annulation par lien, agenda .ics (data.ts, calendar.ts)
+│   ├── account/      compte client : connexion par code (auth.ts), profil et mes RDV (data.ts)
 │   ├── admin/        connexion et mot de passe (auth.ts), disponibilités, rendez-vous (data.ts),
 │   │                 galerie (gallery.ts : envoi, publication, ordre, suppression)
 │   └── gallery/      galerie publique (data.ts, URL signées) et préparation des photos
@@ -180,6 +185,7 @@ src/
 ├── lib/
 │   ├── supabase.ts   client Supabase public (getSupabase, sans session)
 │   ├── supabaseAdmin.ts  client Supabase admin (getSupabaseAdmin, session persistante)
+│   ├── supabaseCustomer.ts  client Supabase du compte client (session persistante, clé à part)
 │   ├── database.types.ts  types des tables, écrits à la main d'après les migrations
 │   ├── dates.ts      dates : stockées en ISO, affichées en heure de Paris
 │   └── schemas.ts    schémas Zod partagés
@@ -207,14 +213,18 @@ Deux principes :
 
 - RLS activée sur toutes les tables, sans exception, et chaque GRANT écrit explicitement.
 - Le public ne lit jamais les réservations ni les lieux : il passe par des fonctions RPC
-  `security definer` (`get_available_days`, `get_available_slots`, `create_booking`,
-  `get_booking`, `cancel_booking`) qui valident tout côté SQL.
+  `security definer` (`get_available_days`, `get_available_slots`, `get_booking`,
+  `cancel_booking`) qui valident tout côté SQL.
+- Réserver demande un compte (ADR 0016) : connexion sans mot de passe par code e-mail, captcha
+  Cloudflare Turnstile sur la demande de code. Le client ne passe que par les fonctions
+  `*_my_*`, toujours limitées à `auth.uid()`. Un compte client n'est jamais admin : l'admin doit
+  être dans `admins` ET connecté par mot de passe.
 - Aucune adresse n'est stockée : seule la localité du lieu est affichée ; l'adresse se demande
   à Alix sur Instagram (ADR 0008).
 - Annulation par `cancel_token` (uuid aléatoire), jamais par l'identifiant de la réservation.
 - Un créneau ne peut pas être réservé deux fois, tous lieux confondus : contrainte d'exclusion
   PostgreSQL, et non une vérification côté navigateur.
-- Anti-spam : champ honeypot et 2 RDV futurs maximum par téléphone ou email.
+- Anti-spam : champ honeypot et 2 RDV futurs maximum par compte, par téléphone ou par e-mail.
 - Notifications push à Alix (ADR 0012) : déclenchées par un trigger sur `bookings` (pg_net), envoyées
   par l'Edge Function `supabase/functions/notify-booking`, qui n'accepte que des appels signés (HMAC)
   avec un secret partagé gardé dans Vault.

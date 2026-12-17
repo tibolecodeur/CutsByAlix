@@ -3,7 +3,6 @@ import {
   availableDayRowsSchema,
   availableSlotRowsSchema,
   bookingDetailsRowsSchema,
-  bookingReceiptRowsSchema,
   cancelResultSchema,
   serviceRowsSchema,
 } from "@/lib/schemas";
@@ -14,8 +13,9 @@ import { getSupabase } from "@/lib/supabase";
  * Chaque fonction a la forme de la table ou de la RPC Supabase correspondante
  * (supabase/migrations/…_reservation_reelle.sql), avec des noms en camelCase.
  *
- * Tout est branché sur Supabase : `getServices` (table), `getAvailableSlots`, `createBooking`,
- * `getBooking` et `cancelBooking` (RPC). Le `cancel_token` ne doit jamais être écrit dans la
+ * Tout est branché sur Supabase : `getServices` (table), `getAvailableDays`,
+ * `getAvailableSlots`, `getBooking` et `cancelBooking` (RPC). Réserver passe par le compte
+ * client (`src/features/account/data.ts`, ADR 0016). Le `cancel_token` ne doit jamais être écrit dans la
  * console, un message d'erreur ni une URL de requête : il ne part que dans le corps des `POST`.
  *
  * Erreurs (C-01, C-02 de l'audit) : TOUT échec devient une `BookingError` avec un code interne,
@@ -52,22 +52,8 @@ export type AvailableDay = {
   slotCount: number;
 };
 
-/** Paramètres de la RPC `create_booking`. */
-export type NewBooking = {
-  serviceId: string;
-  startsAt: string;
-  /** Lieu du créneau choisi : la base vérifie qu'il correspond toujours à la disponibilité. */
-  locationId: string;
-  firstName: string;
-  lastName: string;
-  phone?: string;
-  email?: string;
-  /** Honeypot : champ invisible, rempli seulement par les robots. */
-  website?: string;
-};
-
 /**
- * Ligne renvoyée par la RPC `create_booking` : le récapitulatif. Pas d'adresse : le site n'en
+ * Ligne renvoyée par la RPC `create_my_booking` : le récapitulatif. Pas d'adresse : le site n'en
  * stocke aucune (ADR 0008), le client la demande à Alix sur Instagram.
  */
 export type BookingReceipt = {
@@ -105,6 +91,10 @@ export type BookingErrorCode =
   | "rate_limited"
   | "too_late"
   | "request_conflict"
+  // Comptes clients (ADR 0016).
+  | "not_signed_in"
+  | "profile_required"
+  | "upcoming_booking"
   | "invalid_response"
   | "unknown";
 
@@ -117,6 +107,9 @@ const RPC_ERROR_CODES: readonly BookingErrorCode[] = [
   "rate_limited",
   "too_late",
   "request_conflict",
+  "not_signed_in",
+  "profile_required",
+  "upcoming_booking",
 ];
 
 export class BookingError extends Error {
@@ -134,7 +127,7 @@ export class BookingError extends Error {
  * message = clé connue) gardent leur clé ; tout le reste (réseau, panne, config) devient
  * « unknown ». Le message d'origine n'est PAS recopié : il pourrait contenir des données.
  */
-function toBookingError(error: { code?: string; message: string }): BookingError {
+export function toBookingError(error: { code?: string; message: string }): BookingError {
   const code = RPC_ERROR_CODES.find((known) => known === error.message);
   return new BookingError(error.code === "P0001" && code ? code : "unknown");
 }
@@ -230,56 +223,6 @@ export async function getAvailableSlots(serviceId: string, day: DayKey): Promise
     locationId: slot.location_id,
     locationLabel: slot.location_label,
   }));
-}
-
-/**
- * RPC `create_booking` : crée le RDV et renvoie le récap avec le lien d'annulation.
- * Toutes les règles sont vérifiées par la base ; une erreur devient une `BookingError`.
- *
- * `requestId` : clé d'idempotence (ADR 0009), la MÊME pour tous les essais d'une même
- * réservation. Si la base a déjà enregistré cette réservation mais que la réponse s'est perdue,
- * le nouvel essai renvoie le même récapitulatif (même jeton) au lieu de « créneau pris ».
- * `null` (pas de source aléatoire sûre) : comportement d'avant, sans rejeu possible.
- *
- * Volontairement SANS délai d'abandon : couper la requête côté navigateur n'annule pas
- * l'insertion côté base. Le RDV serait créé, mais le client aurait perdu son seul lien
- * d'annulation. On laisse le navigateur aller au bout (ou échouer de lui-même).
- */
-export async function createBooking(
-  input: NewBooking,
-  requestId: string | null,
-): Promise<BookingReceipt> {
-  let response;
-  try {
-    response = await getSupabase().rpc("create_booking", {
-      p_service_id: input.serviceId,
-      p_starts_at: input.startsAt,
-      p_location_id: input.locationId,
-      p_first_name: input.firstName,
-      p_last_name: input.lastName,
-      p_phone: input.phone?.trim() || null,
-      p_email: input.email?.trim() || null,
-      p_website: input.website || null,
-      p_request_id: requestId,
-    });
-  } catch {
-    // Config manquante (SupabaseConfigError) ou erreur inattendue du client.
-    throw new BookingError("unknown");
-  }
-
-  if (response.error) throw toBookingError(response.error);
-  // Réponse vide ou inattendue : la réservation a PEUT-ÊTRE été créée. Le nouvel essai, avec
-  // la même clé, renverra son récapitulatif (ADR 0009).
-  const parsed = bookingReceiptRowsSchema.safeParse(response.data);
-  if (!parsed.success) throw new BookingError("invalid_response");
-  const row = parsed.data[0]!;
-  return {
-    startsAt: row.starts_at,
-    endsAt: row.ends_at,
-    serviceName: row.service_name,
-    locationLabel: row.location_label,
-    cancelToken: row.cancel_token,
-  };
 }
 
 /**

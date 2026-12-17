@@ -18,6 +18,9 @@
 #   session admin (localStorage) d'un script injecté. frame-ancestors 'none' : jamais dans le
 #   cadre (iframe) d'un autre site, sur tout le site (X-Frame-Options pour les anciens
 #   navigateurs). UNE seule CSP par URL : aucune autre règle n'en pose (cumul Cloudflare).
+# · Seule exception tierce (ADR 0016, décision du 2026-12-17) : le captcha Cloudflare Turnstile
+#   de la demande de code de connexion (script et cadre de challenges.cloudflare.com), chargé
+#   uniquement sur l'écran de connexion client.
 #   Mesures et vérifications : docs/DEPLOIEMENT.md §5.
 /*
   X-Robots-Tag: noindex, nofollow
@@ -25,7 +28,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: accelerometer=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://ffamilzutmiukspofcmf.supabase.co; media-src 'self'; font-src 'self'; connect-src 'self' https://ffamilzutmiukspofcmf.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://ffamilzutmiukspofcmf.supabase.co; media-src 'self'; font-src 'self'; connect-src 'self' https://ffamilzutmiukspofcmf.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 # --- Aperçus *.pages.dev : jamais indexés, même après la mise en ligne du domaine ---------------
 https://:project.pages.dev/*
@@ -43,6 +46,11 @@ https://:version.:project.pages.dev/*
 /annuler*
   ! Referrer-Policy
   Referrer-Policy: no-referrer
+  ! X-Robots-Tag
+  X-Robots-Tag: noindex, nofollow
+
+# --- Compte client (ADR 0016) : page personnelle, jamais indexée --------------------------------
+/compte*
   ! X-Robots-Tag
   X-Robots-Tag: noindex, nofollow
 

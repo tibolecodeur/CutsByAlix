@@ -64,7 +64,12 @@ Mise en œuvre (migration `20261217120000_comptes_clients.sql`) :
   plus aucune réservation) et envoie des e-mails à des inconnus depuis notre domaine. Parade
   prévue : Cloudflare Turnstile (gratuit) branché sur Supabase Auth (`[auth.captcha]`) et sur
   le formulaire. **Décidé le 2026-12-17 : Turnstile, oui** (consignes B et D ; script de
-  Cloudflare autorisé dans la CSP, mention dans la politique de confidentialité).
+  Cloudflare autorisé dans la CSP, mention dans la politique de confidentialité). Le script
+  n'est CHARGÉ que sur les écrans de connexion, mais l'autorisation de la CSP vaut pour tout le
+  site, admin compris (application d'une seule page : la CSP du premier document reste active).
+  Pas de SRI possible (script non versionné par Cloudflare).
+- Le téléphone du profil n'étant pas vérifié, le message « limite atteinte » reste neutre : il
+  ne doit pas révéler qu'un numéro (peut-être celui d'un autre) a déjà des rendez-vous.
 - Risques acceptés (revue sécurité du 2026-12-17) : le téléphone du profil n'est pas vérifié
   (un client peut saisir celui d'un tiers ; Alix le voit sur la fiche) ; plusieurs adresses
   e-mail contournent la limite par compte (bornée par le plafond global, ADR 0014) ; code à

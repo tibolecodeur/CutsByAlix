@@ -1,13 +1,13 @@
 import { useState, type SubmitEvent } from "react";
 import { ErrorMessage } from "@/components/StatusMessage";
+import { getCustomerSession } from "@/features/account/auth";
+import { createMyBooking, type CustomerProfile } from "@/features/account/data";
 import {
   BookingError,
-  createBooking,
   type AvailableSlot,
   type BookingErrorCode,
   type BookingReceipt,
 } from "@/features/booking/data";
-import type { ContactForm } from "@/features/booking/validation";
 import { isWithinCancelNotice } from "@/features/booking/notice";
 import { BOOKING_RULES } from "@/lib/bookingRules";
 import { LOCATION_NOTICE } from "@/lib/contact";
@@ -28,17 +28,18 @@ const SLOT_ERRORS: Partial<Record<BookingErrorCode, string>> = {
 };
 
 /**
- * Messages sobres : « limit_reached » ne confirme pas que ce numéro ou cet email a déjà des
- * rendez-vous (quelqu'un pourrait tester les coordonnées d'un autre).
+ * Messages sobres : « limit_reached » compte aussi les RDV pris avec le même téléphone ou le
+ * même e-mail (ADR 0016). Le téléphone du profil n'est pas vérifié : le message ne doit pas
+ * révéler qu'un numéro (peut-être celui d'un autre) a déjà des rendez-vous.
  */
 const OTHER_ERRORS: Partial<Record<BookingErrorCode, string>> = {
   limit_reached:
-    "Réservation impossible avec ces coordonnées pour le moment. Si tu as déjà des rendez-vous à venir, garde ton lien d'annulation à portée de main.",
+    "Réservation impossible pour le moment. Si tu as déjà des rendez-vous à venir, retrouve-les dans Mon compte.",
   // Plafond global de réservations du site (ADR 0014) : rien à corriger côté client.
   rate_limited:
     "Beaucoup de réservations en ce moment. Réessaie un peu plus tard, ou écris à Alix sur Instagram.",
   invalid_input:
-    "Certaines informations ne sont pas acceptées. Reviens à l'étape précédente pour vérifier tes coordonnées.",
+    "Certaines informations ne sont pas acceptées. Reviens à l'étape précédente pour vérifier ton profil.",
   // Même clé, autre réservation (ou trop tard pour rejouer) : une nouvelle clé est tirée, le
   // prochain appui envoie une réservation neuve. Rien n'est dit de la réservation existante.
   request_conflict: "La réservation n'a pas pu être confirmée. Réessaie dans un instant.",
@@ -51,12 +52,17 @@ type SummaryStepProps = {
   serviceId: string;
   serviceName: string;
   slot: AvailableSlot;
-  contact: ContactForm;
+  profile: CustomerProfile;
   website: string;
+  onWebsiteChange: (value: string) => void;
   /** Clé d'idempotence (ADR 0009), demandée à l'envoi : la même à chaque essai de CETTE réservation. */
   getRequestId: () => string | null;
   focusOnMount: boolean;
   onBack: () => void;
+  /** Compte affiché : l'envoi est refusé si la session a changé entre-temps (autre onglet). */
+  userId: string;
+  /** Session expirée, changée ou profil absent : retour à l'étape « Ton compte ». */
+  onAccountLost: () => void;
   onSlotLost: (message: string) => void;
   /** La base refuse la clé (request_conflict) : le parent en tire une nouvelle. */
   onRequestConflict: () => void;
@@ -65,7 +71,7 @@ type SummaryStepProps = {
 
 /** Étape 5 : récapitulatif, puis envoi de la réservation. */
 export function SummaryStep(props: SummaryStepProps) {
-  const { slot, contact } = props;
+  const { slot, profile } = props;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -76,15 +82,18 @@ export function SummaryStep(props: SummaryStepProps) {
     setSubmitting(true);
     setError(undefined);
     try {
-      const receipt = await createBooking(
+      // La base réserve au nom de la session gardée dans le navigateur. Si un autre onglet a
+      // changé de compte depuis, on ne réserve pas au nom d'une personne non affichée.
+      const current = await getCustomerSession();
+      if (current?.userId !== props.userId) {
+        props.onAccountLost();
+        return;
+      }
+      const receipt = await createMyBooking(
         {
           serviceId: props.serviceId,
           startsAt: slot.startsAt,
           locationId: slot.locationId,
-          firstName: contact.firstName,
-          lastName: contact.lastName,
-          phone: contact.phone,
-          email: contact.email,
           website: props.website,
         },
         props.getRequestId(),
@@ -93,7 +102,9 @@ export function SummaryStep(props: SummaryStepProps) {
     } catch (caught) {
       const code = caught instanceof BookingError ? caught.code : "unknown";
       const slotMessage = SLOT_ERRORS[code];
-      if (slotMessage) {
+      if (code === "not_signed_in" || code === "profile_required") {
+        props.onAccountLost();
+      } else if (slotMessage) {
         props.onSlotLost(slotMessage);
       } else {
         if (code === "request_conflict") props.onRequestConflict();
@@ -111,11 +122,9 @@ export function SummaryStep(props: SummaryStepProps) {
           ["Date", formatLongDay(slot.startsAt)],
           ["Heure", `${formatTime(slot.startsAt)} – ${formatTime(slot.endsAt)}`],
           ["Lieu", slot.locationLabel],
-          ["Nom", `${contact.firstName.trim()} ${contact.lastName.trim()}`],
-          ...(contact.phone.trim()
-            ? [["Téléphone", contact.phone.trim()] as [string, string]]
-            : []),
-          ...(contact.email.trim() ? [["Email", contact.email.trim()] as [string, string]] : []),
+          ["Nom", `${profile.firstName} ${profile.lastName}`],
+          ["E-mail", profile.email],
+          ...(profile.phone ? [["Téléphone", profile.phone] as [string, string]] : []),
         ]}
       />
       <p>
@@ -128,7 +137,22 @@ export function SummaryStep(props: SummaryStepProps) {
           (consigne 27). */}
       <p>{LOCATION_NOTICE}</p>
       {error && <ErrorMessage>{error}</ErrorMessage>}
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="relative">
+        {/* Piège à robots (honeypot) : hors de l'écran, ignoré par les lecteurs d'écran et
+            absent du parcours clavier. Un humain le laisse vide ; un robot qui remplit tous
+            les champs se trahit, et la base refuse la réservation. */}
+        <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+          <label htmlFor="booking-website">Site web (laisse ce champ vide)</label>
+          <input
+            id="booking-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={props.website}
+            onChange={(e) => props.onWebsiteChange(e.target.value)}
+          />
+        </div>
         <StepActions
           onBack={props.onBack}
           submitLabel={submitting ? "Réservation en cours…" : "Confirmer la réservation"}
