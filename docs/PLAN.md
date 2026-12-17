@@ -160,6 +160,16 @@ dans Claude Code). Claude coche les cases quand une étape est terminée et vali
       L'e2e vérifie qu'aucune requête (notre site ou un tiers) ne contient le jeton, ni dans
       l'URL ni dans le Referer. Raison mesurée : avec `?token=`, même les requêtes vers notre
       propre site portaient l'adresse complète dans le Referer.
+- [x] **« Ajouter à mon agenda »** (demande d'Alix du 2026-12-17 : que le client garde une
+      trace de son RDV) : bouton sur la confirmation, fichier `.ics` créé dans le navigateur
+      (`src/features/booking/calendar.ts`), heures en UTC, rappel 2 h avant, localité et lien
+      Instagram, **sans** lien d'annulation (agendas synchronisés dans le cloud). Message d'aide
+      dans le navigateur intégré d'Instagram. Vitest + e2e. À vérifier sur vrai iPhone et vrai
+      Android (`docs/TESTS-APPAREILS.md` §2.8).
+- [ ] **E-mail de confirmation facultatif** (décision du 2026-12-17, attend un nom de domaine) :
+      avant de réserver, choix obligatoire « Par e-mail » (champ e-mail alors obligatoire) ou
+      « Dans mon agenda » ; l'e-mail contient le récapitulatif, le `.ics` en pièce jointe et le
+      lien d'annulation. Pas de SMS (payant). Mode plan + `relecteur-securite`.
 - [ ] Formulaire : `required` (ou équivalent via Zod / react-hook-form) et zones `aria-live`
       pour les créneaux, les erreurs et la confirmation _(reporté depuis le squelette des pages)_
 - [ ] Accessibilité : déplacer le focus (h1 ou `main`) après un changement de page, pour que

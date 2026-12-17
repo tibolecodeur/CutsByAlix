@@ -51,7 +51,8 @@ disponibilité ; le client ne choisit pas, il voit la localité à côté de cha
 - Galerie des créations (photos + légende courte).
 - Réservation : prestation → jour (calendrier) → créneau libre → prénom, nom, téléphone et/ou email
   → consentement RGPD → confirmation.
-- Page de confirmation : récap, lien d'annulation personnel, bouton « Ajouter à mon calendrier » (.ics).
+- Page de confirmation : récap, bouton « Ajouter à mon agenda » (.ics : prestation, localité,
+  lien Instagram, rappel 2 h avant, jamais le lien d'annulation), lien d'annulation personnel.
 - Annulation via le lien personnel (`/annuler#<jeton>`, le jeton est dans le fragment : jamais envoyé au serveur), possible jusqu'à 24 h avant le RDV.
 - Pages : conditions de réservation, mentions légales, politique de confidentialité.
 
@@ -65,7 +66,11 @@ disponibilité ; le client ne choisit pas, il voit la localité à côté de cha
 
 ## V2 (plus tard)
 
-- Emails de confirmation / rappel / annulation (Resend) — nécessite un nom de domaine vérifié.
+- Emails de confirmation / rappel / annulation (Resend ou Brevo) — nécessite un nom de domaine
+  vérifié. Décision du 2026-12-17 (demande d'Alix, garder une trace du RDV) : l'e-mail reste
+  **facultatif** ; avant de réserver, le client choisit obligatoirement « Par e-mail » (champ
+  e-mail alors obligatoire) ou « Dans mon agenda ». On ne peut pas vérifier l'ajout à l'agenda :
+  c'est la responsabilité du client. **Pas de SMS** (payant) ; le champ téléphone reste.
 - Admin installable sur l'écran d'accueil (PWA) + notification à chaque nouvelle réservation.
 - Captcha Cloudflare Turnstile si spam. SEO local (prérendu des pages vitrine, données structurées).
 

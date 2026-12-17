@@ -7,6 +7,10 @@ Ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Réservation : bouton « Ajouter à mon agenda » sur l'écran de confirmation. Le téléphone
+  ajoute le rendez-vous à son agenda (prestation, localité, lien Instagram pour l'adresse,
+  rappel 2 h avant). Le fichier est créé dans le navigateur ; il ne contient pas le lien
+  d'annulation.
 - Musique de fond sur tout le site (vitrine et admin), à volume doux, en boucle. Elle démarre
   dès l'arrivée si le navigateur l'autorise, sinon au premier toucher ; un bouton haut-parleur
   dessiné dans l'en-tête la coupe ou la relance, et le choix est mémorisé.

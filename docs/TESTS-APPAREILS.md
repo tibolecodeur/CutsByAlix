@@ -135,6 +135,10 @@ réserver, annuler, admin), sur iPhone **et** Android.
 
 - [ ] Le fichier `.ics` s'ouvre dans le Calendrier (iPhone) / Google Agenda (Android) avec la
       bonne date, la bonne heure (Europe/Paris) et le bon lieu.
+- [ ] Le rappel « 2 h avant » est bien créé avec l'événement.
+- [ ] Ajouter deux fois le même RDV ne crée pas de doublon (iPhone).
+- [ ] Depuis le lien du profil Instagram (navigateur intégré) : noter ce qui se passe au toucher
+      du bouton ; le message d'aide « navigateur d'Instagram » est affiché.
 
 ### 2.9 Mode économie d'énergie
 
