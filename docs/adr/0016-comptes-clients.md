@@ -21,6 +21,11 @@ Décisions de Thibault du 2026-12-17 :
   prénom, nom, téléphone facultatif. L'e-mail du compte est celui de la réservation.
 - Alix voit une **fiche + historique** par client (RDV passés, à venir, annulés), sans aucune
   donnée nouvelle demandée au client.
+- Écrans (consigne C, 2026-12-19) : onglet « Clients » de l'admin, liste avec recherche (jamais
+  dans l'URL, sans coordonnées), fiche avec coordonnées et historique. Le détail d'un RDV mène à
+  la fiche : `admin_get_booking` renvoie aussi `customer_id`, et `admin_get_customer` lit la
+  fiche d'un seul client, pour ne pas charger toute la liste (migration
+  `…_admin_client_du_rdv.sql`).
 - **Conservation** : un compte est supprimé (profil et historique) **2 ans** après la fin de
   son dernier RDV ; un compte jamais complété, après **7 jours** ; à tout moment par le client
   (« Supprimer mon compte », refusé tant qu'un RDV confirmé est à venir). Les RDV sans compte

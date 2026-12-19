@@ -128,6 +128,17 @@ function BookingDetails({
       <h2 className="mt-4 text-2xl">
         {booking.firstName} {booking.lastName}
       </h2>
+      {/* RDV pris avec un compte (ADR 0016) : sa fiche et tout son historique. */}
+      {booking.customerId && (
+        <p>
+          <Link
+            to={`/admin/clients/${booking.customerId}`}
+            className="link inline-flex min-h-tap items-center"
+          >
+            Voir la fiche client
+          </Link>
+        </p>
+      )}
       {booking.phone && <p>{formatPhone(booking.phone)}</p>}
       {booking.email && <p className="break-all">{booking.email}</p>}
       <div className="flex flex-col gap-3 sm:flex-row">

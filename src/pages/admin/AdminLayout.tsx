@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { to: "/admin/rendez-vous", label: "RDV", end: false },
   { to: "/admin/disponibilites", label: "Dispos", end: false },
   { to: "/admin/galerie", label: "Galerie", end: false },
+  { to: "/admin/clients", label: "Clients", end: false },
   { to: "/admin/compte", label: "Compte", end: false },
 ] as const;
 
@@ -100,13 +101,13 @@ export function AdminLayout() {
             aria-label="Navigation admin"
             className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/15 bg-surface pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:pb-0"
           >
-            <ul className="grid grid-cols-5 px-[env(safe-area-inset-left)] md:flex md:gap-6 md:px-0">
+            <ul className="grid grid-cols-6 px-[env(safe-area-inset-left)] md:flex md:gap-6 md:px-0">
               {NAV_LINKS.map((link) => (
                 <li key={link.to}>
                   <NavLink
                     to={link.to}
                     end={link.end}
-                    className="flex min-h-[3.5rem] items-center justify-center border-t-4 border-transparent text-sm font-semibold aria-[current=page]:border-orange aria-[current=page]:font-bold md:min-h-tap md:border-t-0 md:border-b-4 md:text-base"
+                    className="flex min-h-[3.5rem] items-center justify-center px-0.5 leading-tight whitespace-nowrap border-t-4 border-transparent text-sm font-semibold aria-[current=page]:border-orange aria-[current=page]:font-bold md:min-h-tap md:border-t-0 md:border-b-4 md:text-base"
                   >
                     {link.label}
                   </NavLink>

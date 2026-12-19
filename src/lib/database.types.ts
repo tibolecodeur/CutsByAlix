@@ -241,7 +241,49 @@ type AdminListBookingsFunction = {
 };
 type AdminGetBookingFunction = {
   Args: { p_id: string };
-  Returns: (AdminBookingListRow & { phone: string | null; email: string | null })[];
+  Returns: (AdminBookingListRow & {
+    phone: string | null;
+    email: string | null;
+    /** Compte qui a pris le RDV (migration …_admin_client_du_rdv.sql) ; null sans compte. */
+    customer_id: string | null;
+  })[];
+};
+
+/** Ligne de `admin_list_customers` (ADR 0016) : un client et ses compteurs de RDV. */
+export type AdminCustomerRow = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  created_at: string;
+  past_count: number;
+  upcoming_count: number;
+  cancelled_count: number;
+  /** Début du dernier RDV honoré, null s'il n'en a aucun. */
+  last_booking_at: string | null;
+};
+type AdminListCustomersFunction = {
+  Args: Record<string, never>;
+  Returns: AdminCustomerRow[];
+};
+/** Fiche d'un seul client (mêmes colonnes) ; inconnu : exception `not_found`. */
+type AdminGetCustomerFunction = {
+  Args: { p_customer_id: string };
+  Returns: AdminCustomerRow[];
+};
+/** Historique d'un client, du plus récent au plus ancien. */
+type AdminGetCustomerBookingsFunction = {
+  Args: { p_customer_id: string };
+  Returns: {
+    id: string;
+    starts_at: string;
+    ends_at: string;
+    service_name: string;
+    location_label: string;
+    status: "confirmed" | "cancelled";
+    cancelled_by: CancelledBy | null;
+  }[];
 };
 /** `true` annulé maintenant ; `false` déjà annulé (double clic, rejeu). */
 type AdminCancelBookingFunction = {
@@ -396,6 +438,9 @@ export type Database = {
       admin_list_bookings: AdminListBookingsFunction;
       admin_get_booking: AdminGetBookingFunction;
       admin_cancel_booking: AdminCancelBookingFunction;
+      admin_list_customers: AdminListCustomersFunction;
+      admin_get_customer: AdminGetCustomerFunction;
+      admin_get_customer_bookings: AdminGetCustomerBookingsFunction;
       admin_list_gallery_items: AdminListGalleryItemsFunction;
       admin_add_gallery_item: AdminAddGalleryItemFunction;
       admin_set_gallery_item_published: AdminSetGalleryItemPublishedFunction;

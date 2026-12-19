@@ -5,6 +5,8 @@ import { AdminAccountPage } from "@/pages/admin/AdminAccountPage";
 import { AdminAvailabilitiesPage } from "@/pages/admin/AdminAvailabilitiesPage";
 import { AdminBookingDetailPage } from "@/pages/admin/AdminBookingDetailPage";
 import { AdminBookingsPage } from "@/pages/admin/AdminBookingsPage";
+import { AdminCustomerPage } from "@/pages/admin/AdminCustomerPage";
+import { AdminCustomersPage } from "@/pages/admin/AdminCustomersPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { AdminGalleryPage } from "@/pages/admin/AdminGalleryPage";
 import { AdminLayout } from "@/pages/admin/AdminLayout";
@@ -46,6 +48,8 @@ export default function App() {
         <Route path="rendez-vous/:id" element={<AdminBookingDetailPage />} />
         <Route path="disponibilites" element={<AdminAvailabilitiesPage />} />
         <Route path="galerie" element={<AdminGalleryPage />} />
+        <Route path="clients" element={<AdminCustomersPage />} />
+        <Route path="clients/:id" element={<AdminCustomerPage />} />
         <Route path="compte" element={<AdminAccountPage />} />
       </Route>
     </Routes>

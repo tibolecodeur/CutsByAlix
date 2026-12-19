@@ -30,6 +30,7 @@ const BOOKING: AdminBookingDetails = {
   lastName: "Martin",
   phone: "0639980001",
   email: "lea@example.test",
+  customerId: null,
 };
 
 const consoleSpies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
@@ -79,6 +80,22 @@ describe("AdminBookingDetailPage", () => {
       "href",
       "mailto:lea@example.test",
     );
+  });
+
+  it("RDV pris avec un compte : lien vers la fiche client ; sans compte : pas de lien", async () => {
+    const CUSTOMER = "40000000-0000-4000-8000-00000000000a";
+    vi.mocked(data.getAdminBooking).mockResolvedValue({ ...BOOKING, customerId: CUSTOMER });
+    const { unmount } = renderAt();
+    expect(await screen.findByRole("link", { name: "Voir la fiche client" })).toHaveAttribute(
+      "href",
+      `/admin/clients/${CUSTOMER}`,
+    );
+    unmount();
+
+    vi.mocked(data.getAdminBooking).mockResolvedValue(BOOKING);
+    renderAt();
+    await screen.findByRole("heading", { name: "Léa Martin" });
+    expect(screen.queryByRole("link", { name: "Voir la fiche client" })).not.toBeInTheDocument();
   });
 
   it("client sans téléphone : ni Appeler ni SMS, l'e-mail reste", async () => {

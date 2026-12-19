@@ -127,6 +127,7 @@ select results_eq(
     ('public.admin_delete_push_subscriptions', false, true),
     ('public.admin_gallery_orphans', false, true),
     ('public.admin_get_booking', false, true),
+    ('public.admin_get_customer', false, true),
     ('public.admin_get_customer_bookings', false, true),
     ('public.admin_hide_gallery_item', false, true),
     ('public.admin_list_availabilities', false, true),

@@ -17,7 +17,7 @@ par virement** : aucun paiement en ligne.
 | Réserver un créneau en moins d'une minute | Gérer la galerie depuis son téléphone |
 | Compte client, connexion par code e-mail  | Activer / désactiver des prestations  |
 | Mes RDV, historique, agenda (.ics)        | Notification à chaque réservation     |
-| Annuler depuis son compte ou par le lien  |                                       |
+| Annuler depuis son compte ou par le lien  | Fiches clients et historique          |
 
 ## Stack
 
@@ -160,6 +160,7 @@ Squelette en place : structure et textes provisoires, sans style ni appel à la 
 | `/annuler`                   | Annulation via le lien personnel (`#<jeton>`)                                           |
 | `/admin/connexion`           | Connexion de l'espace admin (compte créé à la main : `docs/ADMIN-COMPTE.md`)            |
 | `/admin/…`                   | Espace admin : redirige vers la connexion sans session admin, PWA (`admin.webmanifest`) |
+| `/admin/clients`             | Clients (ADR 0016) : liste, recherche, fiche avec historique (`/admin/clients/:id`)     |
 | `/mentions-legales`          | Mentions légales                                                                        |
 | `/politique-confidentialite` | Politique de confidentialité                                                            |
 | toute autre URL              | Page 404                                                                                |
@@ -179,6 +180,7 @@ src/
 │   ├── booking/      créneaux, annulation par lien, agenda .ics (data.ts, calendar.ts)
 │   ├── account/      compte client : connexion par code (auth.ts), profil et mes RDV (data.ts)
 │   ├── admin/        connexion et mot de passe (auth.ts), disponibilités, rendez-vous (data.ts),
+│   │                 clients et leur historique (customers.ts),
 │   │                 galerie (gallery.ts : envoi, publication, ordre, suppression)
 │   └── gallery/      galerie publique (data.ts, URL signées) et préparation des photos
 │                     dans le navigateur (processImage.ts : 1200 px, WebP/JPEG, sans EXIF)

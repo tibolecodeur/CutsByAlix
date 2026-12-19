@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,7 +104,18 @@ describe("AdminLayout : garde de l'espace admin", () => {
     expect(
       await screen.findByRole("heading", { name: "Page protégée de admin@example.test" }),
     ).toBeVisible();
-    expect(screen.getByRole("navigation", { name: "Navigation admin" })).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Navigation admin" });
+    expect(nav).toBeVisible();
+    // Six onglets, « Clients » compris (consigne C, ADR 0016).
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Accueil", "RDV", "Dispos", "Galerie", "Clients", "Compte"]);
+    expect(within(nav).getByRole("link", { name: "Clients" })).toHaveAttribute(
+      "href",
+      "/admin/clients",
+    );
     expect(document.head.querySelector('link[rel="manifest"]')).toHaveAttribute(
       "href",
       "/admin.webmanifest",

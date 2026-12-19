@@ -7,6 +7,11 @@ Ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Admin : onglet « Clients ». Alix voit la liste de ses clients (nombre de rendez-vous
+  honorés, dernier passage), cherche un client par nom, e-mail ou téléphone (« 06… » ou
+  « +33 6… »), et ouvre sa fiche :
+  coordonnées (appeler, SMS, e-mail), client depuis le…, rendez-vous à venir et historique
+  complet. Depuis un rendez-vous, « Voir la fiche client » mène à la fiche.
 - Comptes clients (ADR 0016, demande d'Alix) : réserver demande désormais un compte, ouvert
   sans mot de passe par un code à 6 chiffres reçu par e-mail. Le client donne une seule fois
   son prénom, son nom et, s'il veut, son téléphone. Nouvelle page « Mon compte » : rendez-vous
