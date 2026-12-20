@@ -138,7 +138,7 @@ reset role;
 --    Lecture : 42501 ou 0 ligne (RLS) ; écriture : 42501 ou 0 ligne ; jamais de donnée.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "31000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "31000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is(
   (select string_agg(label || '=' || st, ', ' order by label) from (
      select label, pg_temp.sqlstate_of(sql) st from pg_temp.direct_access_sql()) x
@@ -169,7 +169,7 @@ reset role;
 
 -- Un jeton « authenticated » SANS sub (jeton fabriqué ou mal formé) : pas admin non plus.
 set local role authenticated;
-set local request.jwt.claims = '{"role": "authenticated"}';
+set local request.jwt.claims = '{"role": "authenticated", "amr": [{"method": "password"}]}';
 select is(
   (select string_agg(label, ', ' order by label) from (
      select label, pg_temp.sqlstate_of(sql) st from pg_temp.admin_rpc_sql()) x

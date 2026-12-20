@@ -12,6 +12,9 @@ import {
   expect,
   FAKE_ADMIN,
   mockAdminAuth,
+  mockCustomerAuth,
+  E2E_CODE,
+  FAKE_CUSTOMER,
   mockRpc,
   mockServices,
   mockStorage,
@@ -84,9 +87,10 @@ test("axe : chaque étape de /reserver jusqu'à la confirmation", async ({ page 
     body: [{ day: dayWithSlots(), slot_count: 1 }],
   }));
   await mockRpc(page, "get_available_slots", () => ({ body: [slotRow()] }));
-  await mockRpc(page, "create_booking", () => ({
+  await mockRpc(page, "create_my_booking", () => ({
     body: [{ ...slotRow(), service_name: "Coupe", cancel_token: TOKEN }],
   }));
+  await mockCustomerAuth(page, { profile: null });
   await page.goto("/reserver");
   await page
     .getByRole("radio", { name: /^Coupe/ })
@@ -106,15 +110,23 @@ test("axe : chaque étape de /reserver jusqu'à la confirmation", async ({ page 
     .first()
     .check();
   await page.getByRole("button", { name: "Continuer" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Tes coordonnées" })).toBeVisible();
-  // Avec les erreurs de validation affichées.
+  // Compte : e-mail, code (avec l'erreur d'un code faux), puis profil avec ses erreurs.
+  await expect(page.getByRole("heading", { level: 2, name: "Ton compte" })).toBeVisible();
+  await expectNoViolation(page);
+  await page.getByLabel("Ton e-mail").fill(FAKE_CUSTOMER.email);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await page.getByLabel("Code reçu").fill("000000");
+  await page.getByRole("button", { name: "Valider le code" }).click();
+  await expect(page.getByText(/Ce code est faux/)).toBeVisible();
+  await expectNoViolation(page);
+  await page.getByLabel("Code reçu").fill(E2E_CODE);
+  await page.getByRole("button", { name: "Valider le code" }).click();
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByText("Indique ton prénom.")).toBeVisible();
   await expectNoViolation(page);
 
   await page.getByLabel("Prénom").fill("Zoé");
   await page.getByLabel("Nom", { exact: true }).fill("Durand");
-  await page.getByLabel("Email").fill("zoe@example.test");
   await page.getByRole("checkbox", { name: /J'accepte/ }).check();
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeVisible();

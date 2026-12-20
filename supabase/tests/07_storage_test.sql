@@ -55,7 +55,7 @@ select results_eq(
 -- ---------------------------------------------------------------------------
 reset role;
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 select throws_ok(
   $$insert into storage.objects (bucket_id, name) values ('gallery', 'pirate.jpg')$$,
   '42501', null, 'non-admin connecté : ne peut pas déposer de fichier');
@@ -69,7 +69,7 @@ select results_eq(
 -- ---------------------------------------------------------------------------
 reset role;
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select lives_ok(
   $$insert into storage.objects (bucket_id, name) values ('gallery', 'a7000000-0000-4000-8000-000000000002.jpg')$$,
   'admin : dépose un fichier');

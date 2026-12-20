@@ -102,6 +102,32 @@ export const bookingDetailsRowsSchema = z
   )
   .max(1);
 
+/** RPC `get_my_profile` / `save_my_profile` (ADR 0016) : zéro ligne (profil à remplir) ou une. */
+export const customerProfileRowsSchema = z
+  .array(
+    z.object({
+      first_name: label,
+      last_name: label,
+      phone: z.string().nullable(),
+      email: z.string().min(3),
+    }),
+  )
+  .max(1);
+
+/** RPC `list_my_bookings` (ADR 0016) : les RDV du compte, du plus récent au plus ancien. */
+export const myBookingRowsSchema = z.array(
+  z.object({
+    id: uuidLike,
+    starts_at: isoDateTime,
+    ends_at: isoDateTime,
+    service_name: label,
+    location_label: label,
+    status: z.enum(["confirmed", "cancelled"]),
+    cancelled_by: z.enum(["client", "barber"]).nullable(),
+    can_cancel: z.boolean(),
+  }),
+);
+
 /** RPC `cancel_booking` : un booléen, rien d'autre (ni null, ni objet). */
 export const cancelResultSchema = z.boolean();
 

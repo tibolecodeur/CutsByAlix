@@ -91,7 +91,7 @@ select throws_ok('select count(*) from public.push_subscriptions', '42501', null
 reset role;
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 select throws_ok($$select public.admin_save_push_subscription('https://web.push.apple.com/a',
                    (select p256dh from k), (select auth from k))$$,
   '42501', 'forbidden', 'non admin : enregistrement refusé');
@@ -107,7 +107,7 @@ reset role;
 -- 4. Admin : enregistrer, rafraîchir, valider, limiter à 5, supprimer.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 
 select is(public.admin_send_test_push(), 'no_device', 'test sans appareil abonné : no_device');
 select lives_ok($$select public.admin_save_push_subscription('https://web.push.apple.com/a',
@@ -148,7 +148,7 @@ begin
   for n in 1..6 loop
     set local role authenticated;
     perform set_config('request.jwt.claims',
-      '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}', true);
+      '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}', true);
     perform public.admin_save_push_subscription('https://web.push.apple.com/' || n,
       (select p256dh from k), (select auth from k));
     reset role;
@@ -161,7 +161,7 @@ end $$;
 update public.push_subscriptions set created_at = now() - interval '1 hour'
  where endpoint = 'https://web.push.apple.com/a';
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select public.admin_save_push_subscription('https://web.push.apple.com/7',
          (select p256dh from k), (select auth from k));
 reset role;
@@ -171,7 +171,7 @@ select ok(not exists (select 1 from public.push_subscriptions where endpoint = '
   'l''appareil le plus ancien est oublié en premier');
 
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is(public.admin_delete_push_subscription('https://web.push.apple.com/7'), true,
   'admin : désactivation de l''appareil courant');
 select is(public.admin_delete_push_subscription('https://web.push.apple.com/7'), false,
@@ -248,7 +248,7 @@ select is((select count(*) from net.http_request_queue where id > (select last_i
 
 -- Notification de test : 4 appareils encore abonnés et secrets présents.
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is(public.admin_send_test_push(), 'queued', 'test avec secrets et appareil : queued');
 reset role;
 select is(
@@ -319,7 +319,7 @@ create temporary table garde as
    where user_id = '30000000-0000-4000-8000-000000000001' order by endpoint limit 1;
 grant select on garde to authenticated;
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is(public.admin_delete_push_subscriptions((select endpoint from garde)), 3,
   'déconnexion des autres appareils : les 3 autres sont oubliés');
 select is(public.admin_delete_push_subscriptions(), 1, 'téléphone perdu : le dernier aussi');

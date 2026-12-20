@@ -9,7 +9,16 @@ import {
   parisDayKey,
   type DayKey,
 } from "../src/lib/dates.ts";
-import { expect, mockRpc, rpcError, test, type RpcResponse } from "./fixtures.ts";
+import {
+  E2E_CODE,
+  expect,
+  FAKE_CUSTOMER,
+  mockCustomerAuth,
+  mockRpc,
+  rpcError,
+  test,
+  type RpcResponse,
+} from "./fixtures.ts";
 
 /**
  * Parcours /reserver (Android, iPhone, desktop) contre des RPC Supabase INTERCEPTÉES : aucune
@@ -17,6 +26,7 @@ import { expect, mockRpc, rpcError, test, type RpcResponse } from "./fixtures.ts
  * Créneaux simulés : chaque jour sauf le lundi, 14:00 « Les Ponts-de-Cé » et 15:10
  * « Saint-Christophe-du-Bois » (heure de Paris). Règle affichée : rien à moins de 2 h (jour entièrement
  * trop proche : le site n'interroge même pas la base).
+ * Compte client obligatoire (ADR 0016) : connexion par code simulée (mockCustomerAuth).
  */
 
 const PONTS_DE_CE = "a11ce000-0000-4000-8000-000000000101";
@@ -50,7 +60,7 @@ function firstDayWithSlots(): DayKey {
   return day;
 }
 
-/** Récap renvoyé par create_booking pour ce créneau (sans adresse, comme la vraie RPC). */
+/** Récap renvoyé par create_my_booking pour ce créneau (sans adresse, comme la vraie RPC). */
 function receiptFor(row: SlotRow) {
   return [
     {
@@ -133,21 +143,23 @@ function valeurDuRecap(page: Page, libelle: string): Locator {
     .locator("xpath=following-sibling::dd[1]");
 }
 
-async function remplirCoordonnees(page: Page) {
-  await page.getByLabel("Prénom").fill("Zoé");
-  await page.getByLabel("Nom", { exact: true }).fill("Durand");
-  await page.getByLabel("Email").fill("zoe@example.com");
-  await page.getByRole("checkbox", { name: /J'accepte/ }).check();
+/** Étape 3, déjà connecté avec un profil (mockCustomerAuth `signedIn`) : on continue. */
+async function passerLeCompte(page: Page) {
+  await expect(page.getByRole("heading", { level: 2, name: "Ton compte" })).toBeFocused();
+  await expect(page.getByText(/Tu réserves en tant que/)).toContainText(
+    `Zoé Durand (${FAKE_CUSTOMER.email})`,
+  );
   await continuer(page);
 }
 
 /** Réservation rapide jusqu'au récapitulatif (premier créneau du premier jour possible). */
 async function allerAuRecap(page: Page) {
+  await mockCustomerAuth(page, { signedIn: true });
   await allerAuxCreneaux(page);
   await toucherJour(page, firstDayWithSlots());
   await groupeCreneaux(page).getByRole("radio").first().check();
   await continuer(page);
-  await remplirCoordonnees(page);
+  await passerLeCompte(page);
   await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeVisible();
   // Aucune mention de paiement sur /reserver (consigne 27) : elle reste sur l'accueil.
   await expect(page.getByText(/[Pp]aiement/)).toHaveCount(0);
@@ -155,7 +167,7 @@ async function allerAuRecap(page: Page) {
 
 async function reserverJusquALaConfirmation(page: Page) {
   await mockSlots(page);
-  await mockRpc(page, "create_booking", () => ({
+  await mockRpc(page, "create_my_booking", () => ({
     body: receiptFor(slotsFor(firstDayWithSlots())[0]!),
   }));
   await allerAuRecap(page);
@@ -183,8 +195,10 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
   const day = firstDayWithSlots();
   const [, secondSlot] = slotsFor(day);
   await mockSlots(page);
+  // Pas encore connecté, et pas encore de profil : première réservation.
+  const compte = await mockCustomerAuth(page, { profile: null });
   let envoye: Record<string, unknown> = {};
-  await mockRpc(page, "create_booking", (args) => {
+  await mockRpc(page, "create_my_booking", (args) => {
     envoye = args;
     return { body: receiptFor(secondSlot!) };
   });
@@ -214,20 +228,35 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
   await creneaux.getByRole("radio").nth(1).check();
   await continuer(page);
 
-  // Étape 3 : coordonnées, avec validation.
-  await expect(page.getByRole("heading", { level: 2, name: "Tes coordonnées" })).toBeFocused();
+  // Étape 3 : compte. E-mail, puis code (un faux d'abord), puis profil avec validation.
+  await expect(page.getByRole("heading", { level: 2, name: "Ton compte" })).toBeFocused();
+  await page.getByLabel("Ton e-mail").fill(FAKE_CUSTOMER.email);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await expect(page.getByText(`Code envoyé à ${FAKE_CUSTOMER.email}`)).toBeVisible();
+  await page.getByLabel("Code reçu").fill("000000");
+  await page.getByRole("button", { name: "Valider le code" }).click();
+  await expect(page.getByText(/Ce code est faux ou a expiré/)).toBeVisible();
+  await page.getByLabel("Code reçu").fill(E2E_CODE);
+  await page.getByRole("button", { name: "Valider le code" }).click();
+
   await continuer(page);
   await expect(page.getByText("Indique ton prénom.")).toBeVisible();
   await expect(page.getByLabel("Prénom")).toBeFocused();
   await page.getByLabel("Prénom").fill("Zoé");
   await page.getByLabel("Nom", { exact: true }).fill("Durand");
-  await page.getByLabel("Téléphone").fill("06 39 98 00 10");
+  await page.getByLabel("Téléphone (facultatif)").fill("06 39 98 00 10");
   await page.getByRole("checkbox", { name: /J'accepte/ }).check();
   await continuer(page);
+  expect(compte.codeRequests).toEqual([{ email: FAKE_CUSTOMER.email, captchaToken: undefined }]);
+  expect(compte.verifications).toEqual(["000000", E2E_CODE]);
+  expect(compte.profileSaves).toEqual([
+    { p_first_name: "Zoé", p_last_name: "Durand", p_phone: "06 39 98 00 10" },
+  ]);
 
   // Étape 4 : récapitulatif, puis envoi.
   await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeFocused();
   await expect(valeurDuRecap(page, "Lieu")).toHaveText("Saint-Christophe-du-Bois");
+  await expect(valeurDuRecap(page, "E-mail")).toHaveText(FAKE_CUSTOMER.email);
   // Lieu exact : annoncé sur Instagram, sans lien qui ferait quitter le parcours avant d'envoyer.
   await expect(
     page.getByText("Lieu exact communiqué par DM sur Instagram, sur demande."),
@@ -242,7 +271,11 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
   await expect(valeurDuRecap(page, "Heure")).toHaveText("15:10 – 16:10");
   await expect(valeurDuRecap(page, "Lieu")).toHaveText("Saint-Christophe-du-Bois");
   await expect(page.locator("dt", { hasText: /^Adresse$/ })).toHaveCount(0);
-  await expect(page.getByText(/pas d'e-mail de confirmation/)).toBeVisible();
+  await expect(page.getByText(/enregistré dans ton compte/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Voir mon compte" })).toHaveAttribute(
+    "href",
+    "/compte",
+  );
   await expect(page.locator("#cancel-link-url")).toHaveText(new RegExp(`/annuler#${TOKEN}$`));
   await expect(
     page.getByText("Lieu exact communiqué par DM sur Instagram, sur demande."),
@@ -260,14 +293,18 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
     .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
   expect(hrefs.filter((href) => href.includes(TOKEN))).toEqual([`/annuler#${TOKEN}`]);
 
-  // Ce que le site a envoyé : le créneau ET le lieu du créneau choisi, honeypot vide.
+  // Ce que le site a envoyé : le créneau ET le lieu du créneau choisi, honeypot vide. L'identité
+  // n'est PAS envoyée : la base la prend dans le profil du compte connecté.
+  expect(Object.keys(envoye).sort()).toEqual([
+    "p_location_id",
+    "p_request_id",
+    "p_service_id",
+    "p_starts_at",
+    "p_website",
+  ]);
   expect(envoye).toMatchObject({
     p_starts_at: secondSlot!.starts_at,
     p_location_id: SAINT_CHRISTOPHE,
-    p_first_name: "Zoé",
-    p_last_name: "Durand",
-    p_phone: "06 39 98 00 10",
-    p_email: null,
     p_website: null,
   });
 
@@ -277,7 +314,9 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
   expect(audit.violations.map((v) => v.id)).toEqual([]);
 
   // Le jeton ne part nulle part ailleurs et n'apparaît pas dans la console.
-  expect(sorties.filter((path) => !path.startsWith("/rest/v1/"))).toEqual([]);
+  expect(
+    sorties.filter((path) => !path.startsWith("/rest/v1/") && !path.startsWith("/auth/v1/")),
+  ).toEqual([]);
   expect(consoleMessages.filter((m) => m.includes(TOKEN))).toEqual([]);
   expect(erreurs).toEqual([]);
 });
@@ -335,15 +374,16 @@ test("RDV à moins de 24 h : récapitulatif et confirmation préviennent, sans r
   const maintenant = new Date("2026-10-13T09:00:00Z"); // mardi 13, 11 h à Paris
   await page.clock.setFixedTime(maintenant);
   await mockSlots(page, undefined, maintenant);
+  await mockCustomerAuth(page, { signedIn: true });
   // Créneau de 14 h le jour même : dans 3 h (au-delà du délai de 2 h), donc à moins de 24 h.
-  await mockRpc(page, "create_booking", () => ({
+  await mockRpc(page, "create_my_booking", () => ({
     body: receiptFor(slotsFor("2026-10-13")[0]!),
   }));
   await allerAuxCreneaux(page);
   await toucherJour(page, "2026-10-13");
   await groupeCreneaux(page).getByRole("radio").first().check();
   await continuer(page);
-  await remplirCoordonnees(page);
+  await passerLeCompte(page);
 
   await expect(page.getByText(/tu ne pourras pas l'annuler en ligne/)).toBeVisible();
   await expect(page.getByText(/Tu pourras annuler en ligne/)).toHaveCount(0);
@@ -360,14 +400,15 @@ test("RDV à plus de 24 h : aucun avertissement", async ({ page }) => {
   const maintenant = new Date("2026-10-13T10:00:00Z");
   await page.clock.setFixedTime(maintenant);
   await mockSlots(page, undefined, maintenant);
-  await mockRpc(page, "create_booking", () => ({
+  await mockCustomerAuth(page, { signedIn: true });
+  await mockRpc(page, "create_my_booking", () => ({
     body: receiptFor(slotsFor("2026-10-15")[0]!),
   }));
   await allerAuxCreneaux(page);
   await toucherJour(page, "2026-10-15");
   await groupeCreneaux(page).getByRole("radio").first().check();
   await continuer(page);
-  await remplirCoordonnees(page);
+  await passerLeCompte(page);
   await expect(page.getByText(/Tu pourras annuler en ligne jusqu'à 24 h avant/)).toBeVisible();
 
   await page.getByRole("button", { name: "Confirmer la réservation" }).click();
@@ -428,7 +469,7 @@ test("créneau pris entre-temps : message clair et liste rechargée sans lui", a
     if (pris) lecturesApres++;
     return { body: pris ? [second] : [first, second] };
   });
-  await mockRpc(page, "create_booking", () => {
+  await mockRpc(page, "create_my_booking", () => {
     pris = true;
     return rpcError("slot_unavailable");
   });
@@ -452,14 +493,14 @@ test("créneau pris entre-temps : message clair et liste rechargée sans lui", a
 test("limite atteinte : message sobre ; réseau coupé : on peut réessayer", async ({ page }) => {
   await mockSlots(page);
   let reponse: RpcResponse = rpcError("limit_reached");
-  await mockRpc(page, "create_booking", () => reponse);
+  await mockRpc(page, "create_my_booking", () => reponse);
   await allerAuRecap(page);
 
   const confirmer = page.getByRole("button", { name: "Confirmer la réservation" });
   await confirmer.click();
   const alerte = page.getByRole("alert");
-  await expect(alerte).toContainText("Réservation impossible avec ces coordonnées");
-  await expect(alerte).not.toContainText(/déjà 2|ce téléphone/);
+  await expect(alerte).toContainText("Réservation impossible pour le moment");
+  await expect(alerte).not.toContainText(/téléphone|e-mail/);
 
   reponse = "network-error";
   await confirmer.click();
@@ -469,7 +510,7 @@ test("limite atteinte : message sobre ; réseau coupé : on peut réessayer", as
 
 test("plafond global atteint : message d'attente, renvoi vers Instagram", async ({ page }) => {
   await mockSlots(page);
-  await mockRpc(page, "create_booking", () => rpcError("rate_limited"));
+  await mockRpc(page, "create_my_booking", () => rpcError("rate_limited"));
   await allerAuRecap(page);
 
   const confirmer = page.getByRole("button", { name: "Confirmer la réservation" });
@@ -481,40 +522,66 @@ test("plafond global atteint : message d'attente, renvoi vers Instagram", async 
   await expect(confirmer).toBeEnabled();
 });
 
-test("coordonnées : champs à 16 px, zones tactiles de 44 px, honeypot hors écran", async ({
+test("compte : champs à 16 px et zones tactiles de 44 px (connexion, profil), honeypot hors écran", async ({
   page,
 }) => {
   await mockSlots(page);
+  await mockCustomerAuth(page, { profile: null });
   await allerAuxCreneaux(page);
   await toucherJour(page, firstDayWithSlots());
   await groupeCreneaux(page).getByRole("radio").first().check();
   await continuer(page);
-  await expect(page.getByRole("heading", { level: 2, name: "Tes coordonnées" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Ton compte" })).toBeVisible();
 
-  // Le piège à robots existe mais reste invisible et hors du parcours clavier.
+  /** Hauteur de la zone tactile et taille du texte de chaque champ de l'étape. */
+  const mesurer = (champs: Locator) =>
+    champs.evaluateAll((els) =>
+      els.map((el) => {
+        const cible = el.matches('[type="checkbox"], [type="radio"]') ? el.closest("label")! : el;
+        return {
+          name: el.getAttribute("name"),
+          hauteur: cible.getBoundingClientRect().height,
+          police: parseFloat(getComputedStyle(el).fontSize),
+        };
+      }),
+    );
+  const verifier = (mesures: Awaited<ReturnType<typeof mesurer>>) => {
+    for (const { name, hauteur, police } of mesures) {
+      expect(hauteur, `zone tactile de ${name}`).toBeGreaterThanOrEqual(44);
+      expect(police, `taille du texte de ${name}`).toBeGreaterThanOrEqual(16);
+    }
+  };
+
+  // Connexion : e-mail, puis code (clavier numérique, code proposé par le téléphone).
+  await expect(page.getByLabel("Ton e-mail")).toHaveAttribute("type", "email");
+  await expect(page.getByLabel("Ton e-mail")).toHaveAttribute("autocomplete", "email");
+  verifier(await mesurer(page.locator("form input")));
+  await page.getByLabel("Ton e-mail").fill(FAKE_CUSTOMER.email);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  const code = page.getByLabel("Code reçu");
+  await expect(code).toHaveAttribute("inputmode", "numeric");
+  await expect(code).toHaveAttribute("autocomplete", "one-time-code");
+  verifier(await mesurer(page.locator("form input")));
+  await code.fill(E2E_CODE);
+  await page.getByRole("button", { name: "Valider le code" }).click();
+
+  // Profil : prénom, nom, téléphone, consentement.
+  await expect(page.getByLabel("Prénom")).toBeVisible();
+  await expect(page.getByLabel("Téléphone (facultatif)")).toHaveAttribute("type", "tel");
+  const mesures = await mesurer(page.locator("form input"));
+  expect(mesures.length).toBe(4);
+  verifier(mesures);
+
+  // Le piège à robots est sur le récapitulatif : invisible et hors du parcours clavier.
+  await page.getByLabel("Prénom").fill("Zoé");
+  await page.getByLabel("Nom", { exact: true }).fill("Durand");
+  await page.getByRole("checkbox", { name: /J'accepte/ }).check();
+  await continuer(page);
+  await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeVisible();
   const honeypot = page.locator("#booking-website");
   await expect(honeypot).toHaveCount(1);
   await expect(honeypot).not.toBeInViewport();
   await expect(honeypot).toHaveAttribute("tabindex", "-1");
-
-  const champs = page.locator("form input:not(#booking-website)");
-  const mesures = await champs.evaluateAll((els) =>
-    els.map((el) => {
-      const cible = el.matches('[type="checkbox"], [type="radio"]') ? el.closest("label")! : el;
-      return {
-        name: el.getAttribute("name"),
-        hauteur: cible.getBoundingClientRect().height,
-        police: parseFloat(getComputedStyle(el).fontSize),
-      };
-    }),
-  );
-  expect(mesures.length).toBe(5);
-  for (const { name, hauteur, police } of mesures) {
-    expect(hauteur, `zone tactile de ${name}`).toBeGreaterThanOrEqual(44);
-    expect(police, `taille du texte de ${name}`).toBeGreaterThanOrEqual(16);
-  }
-  await expect(page.getByLabel("Téléphone")).toHaveAttribute("type", "tel");
-  await expect(page.getByLabel("Email")).toHaveAttribute("type", "email");
 });
 
 /**
@@ -575,9 +642,8 @@ test("confirmation : « Copier le lien » copie le lien d'annulation", async ({ 
   await simulerPressePapiers(page, { refuse: false });
   await reserverJusquALaConfirmation(page);
 
-  // Pas d'e-mail : la page invite à garder le lien ou à faire une capture d'écran.
-  await expect(page.getByText(/pas d'e-mail de confirmation/)).toBeVisible();
-  await expect(page.getByText(/capture d'écran/).first()).toBeVisible();
+  // Le RDV est dans le compte ; le lien d'annulation reste un second moyen d'annuler.
+  await expect(page.getByText(/enregistré dans ton compte/)).toBeVisible();
 
   const bouton = page.getByRole("button", { name: "Copier le lien" });
   expect((await bouton.boundingBox())!.height).toBeGreaterThanOrEqual(44);

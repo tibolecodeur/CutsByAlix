@@ -332,6 +332,48 @@ type AdminGalleryOrphansFunction = {
   Returns: string[];
 };
 
+/**
+ * Comptes clients (migration …_comptes_clients.sql, ADR 0016). Fonctions `authenticated`
+ * seulement, identité = auth.uid(). Erreurs P0001 : not_signed_in, profile_required,
+ * invalid_input, upcoming_booking, + celles de create_booking.
+ */
+type CustomerProfileRow = {
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  email: string;
+};
+type GetMyProfileFunction = { Args: Record<string, never>; Returns: CustomerProfileRow[] };
+type SaveMyProfileFunction = {
+  Args: { p_first_name: string; p_last_name: string; p_phone?: string | null };
+  Returns: CustomerProfileRow[];
+};
+type CreateMyBookingFunction = {
+  Args: {
+    p_service_id: string;
+    p_starts_at: string;
+    p_location_id: string;
+    /** Honeypot : vide pour un humain. */
+    p_website?: string | null;
+    /** Clé d'idempotence (ADR 0009). */
+    p_request_id?: string | null;
+  };
+  Returns: CreateBookingFunction["Returns"];
+};
+export type MyBookingRow = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  service_name: string;
+  location_label: string;
+  status: "confirmed" | "cancelled";
+  cancelled_by: CancelledBy | null;
+  can_cancel: boolean;
+};
+type ListMyBookingsFunction = { Args: Record<string, never>; Returns: MyBookingRow[] };
+type CancelMyBookingFunction = { Args: { p_id: string }; Returns: boolean };
+type DeleteMyAccountFunction = { Args: Record<string, never>; Returns: boolean };
+
 export type Database = {
   public: {
     Tables: {
@@ -366,6 +408,12 @@ export type Database = {
       admin_delete_push_subscription: AdminDeletePushSubscriptionFunction;
       admin_delete_push_subscriptions: AdminDeletePushSubscriptionsFunction;
       admin_send_test_push: AdminSendTestPushFunction;
+      get_my_profile: GetMyProfileFunction;
+      save_my_profile: SaveMyProfileFunction;
+      create_my_booking: CreateMyBookingFunction;
+      list_my_bookings: ListMyBookingsFunction;
+      cancel_my_booking: CancelMyBookingFunction;
+      delete_my_account: DeleteMyAccountFunction;
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

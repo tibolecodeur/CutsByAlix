@@ -14,6 +14,7 @@ import {
   FAKE_ADMIN,
   mockAdminAuth,
   mockFaulty,
+  mockCustomerAuth,
   mockRpc,
   mockStorage,
   mockTable,
@@ -126,6 +127,7 @@ const SCREENS: Screen[] = [
         () => [{ day: dayWithSlots(), slot_count: 1 }],
         fault,
       );
+      await mockCustomerAuth(page, { signedIn: true });
       await page.goto("/reserver");
       await page
         .getByRole("radio", { name: /^Coupe/ })
@@ -154,6 +156,7 @@ const SCREENS: Screen[] = [
         () => [slotRow()],
         fault,
       );
+      await mockCustomerAuth(page, { signedIn: true });
       await page.goto("/reserver");
       await page
         .getByRole("radio", { name: /^Coupe/ })
@@ -178,10 +181,11 @@ const SCREENS: Screen[] = [
       await mockRpc(page, "get_available_slots", () => ({ body: [slotRow()] }));
       await mockFaulty(
         page,
-        /\/rest\/v1\/rpc\/create_booking(\?|$)/,
+        /\/rest\/v1\/rpc\/create_my_booking(\?|$)/,
         () => [{ ...slotRow(), service_name: "Coupe", cancel_token: TOKEN }],
         fault,
       );
+      await mockCustomerAuth(page, { signedIn: true });
       await page.goto("/reserver");
       await page
         .getByRole("radio", { name: /^Coupe/ })
@@ -196,10 +200,8 @@ const SCREENS: Screen[] = [
         .first()
         .check();
       await page.getByRole("button", { name: "Continuer" }).click();
-      await page.getByLabel("Prénom").fill("Zoé");
-      await page.getByLabel("Nom", { exact: true }).fill("Durand");
-      await page.getByLabel("Email").fill("zoe@example.test");
-      await page.getByRole("checkbox", { name: /J'accepte/ }).check();
+      // Déjà connecté (ADR 0016) : l'étape « Ton compte » dit qui réserve.
+      await expect(page.getByText(/Tu réserves en tant que/)).toBeVisible();
       await page.getByRole("button", { name: "Continuer" }).click();
       await expect(
         page.getByRole("heading", { level: 2, name: "Vérifie et confirme" }),
@@ -306,7 +308,7 @@ for (const screen of SCREENS) {
 // Actions : double appui, rechargement, bouton Retour, coupure pendant l'envoi.
 // ---------------------------------------------------------------------------------------
 
-/** Parcours /reserver jusqu'au récapitulatif ; renvoie les appels à create_booking. */
+/** Parcours /reserver jusqu'au récapitulatif (déjà connecté) ; renvoie les appels à create_my_booking. */
 async function openSummary(
   page: Page,
   respond: (call: number) => "ok" | "network-error" | "taken" | "replay",
@@ -316,7 +318,8 @@ async function openSummary(
     body: [{ day: dayWithSlots(), slot_count: 1 }],
   }));
   await mockRpc(page, "get_available_slots", () => ({ body: [slotRow()] }));
-  await mockRpc(page, "create_booking", (args) => {
+  await mockCustomerAuth(page, { signedIn: true });
+  await mockRpc(page, "create_my_booking", (args) => {
     calls.push(args);
     const outcome = respond(calls.length);
     if (outcome === "network-error") return "network-error";
@@ -353,10 +356,7 @@ async function openSummary(
     .first()
     .check();
   await page.getByRole("button", { name: "Continuer" }).click();
-  await page.getByLabel("Prénom").fill("Zoé");
-  await page.getByLabel("Nom", { exact: true }).fill("Durand");
-  await page.getByLabel("Email").fill("zoe@example.test");
-  await page.getByRole("checkbox", { name: /J'accepte/ }).check();
+  await expect(page.getByText(/Tu réserves en tant que/)).toBeVisible();
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeVisible();
   return calls;
@@ -418,7 +418,7 @@ test.describe("robustesse : actions", () => {
     await openSummary(page, () => "ok");
     await page.goBack();
     await expect(page).toHaveURL(/\/reserver$/);
-    await expect(page.getByRole("heading", { level: 2, name: "Tes coordonnées" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Ton compte" })).toBeVisible();
   });
 
   test("coupure pendant l'envoi : message clair, puis nouvel essai en un appui", async ({
@@ -471,9 +471,8 @@ test.describe("robustesse : historique et confirmation (consigne 25)", () => {
     const heading = (name: string) => page.getByRole("heading", { level: 2, name });
 
     await page.goBack();
-    await expect(heading("Tes coordonnées")).toBeVisible();
-    await expect(page.getByLabel("Prénom")).toHaveValue("Zoé");
-    await expect(page.getByLabel("Email")).toHaveValue("zoe@example.test");
+    await expect(heading("Ton compte")).toBeVisible();
+    await expect(page.getByText(/Tu réserves en tant que/)).toContainText("Zoé Durand");
     await page.goBack();
     await expect(
       page

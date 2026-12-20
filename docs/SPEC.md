@@ -10,7 +10,9 @@ et au barber (étudiant, disponibilités variables) de publier lui-même ses cr�
 
 ## Utilisateurs
 
-- **Client** : sans compte. Veut voir les créneaux libres, réserver vite, pouvoir annuler.
+- **Client** : avec un compte obligatoire pour réserver (décision du 2026-12-17, ADR 0016),
+  ouvert par un code reçu par e-mail, sans mot de passe. Veut voir les créneaux libres (sans
+  compte), réserver vite, retrouver ses RDV et pouvoir annuler.
 - **Barber (admin)** : un seul compte. Gère ses dispos, voit ses RDV, publie des photos. Surtout sur mobile.
 - **~90 % des visiteurs (clients ET admin) seront sur téléphone** : voir « Contraintes mobiles ».
 
@@ -67,10 +69,8 @@ disponibilité ; le client ne choisit pas, il voit la localité à côté de cha
 ## V2 (plus tard)
 
 - Emails de confirmation / rappel / annulation (Resend ou Brevo) — nécessite un nom de domaine
-  vérifié. Décision du 2026-12-17 (demande d'Alix, garder une trace du RDV) : l'e-mail reste
-  **facultatif** ; avant de réserver, le client choisit obligatoirement « Par e-mail » (champ
-  e-mail alors obligatoire) ou « Dans mon agenda ». On ne peut pas vérifier l'ajout à l'agenda :
-  c'est la responsabilité du client. **Pas de SMS** (payant) ; le champ téléphone reste.
+  vérifié. **Remplacé le 2026-12-17 par les comptes clients** (ADR 0016) : le client retrouve
+  ses RDV dans son compte ; « Ajouter à mon agenda » est gardé. **Pas de SMS** (payant).
 - Admin installable sur l'écran d'accueil (PWA) + notification à chaque nouvelle réservation.
 - Captcha Cloudflare Turnstile si spam. SEO local (prérendu des pages vitrine, données structurées).
 
@@ -88,6 +88,9 @@ Détail et justification : `docs/adr/0002-modele-de-donnees-et-securite.md`.
   confondus ; RDV entièrement dans une dispo du même lieu ; ends_at calculé par la base
 - `gallery_items` : id, image_path, caption, sort_order, published, created_at
 - `admins` : user_id (référence auth.users)
+- `customers` (ADR 0016) : user_id (référence auth.users), first_name, last_name, phone
+  (facultatif), created_at, updated_at ; l'e-mail est celui du compte (auth.users).
+  `bookings.customer_id` relie chaque nouveau RDV au compte qui l'a pris.
 
 ## Règles de gestion
 
@@ -107,7 +110,11 @@ dans `private.settings()` (une migration suffit pour les changer) :
 - Limite anti-abus : **2 RDV futurs** max par téléphone ou par email, + champ honeypot.
 - Conservation des données clients : suppression **8 mois** après la fin du RDV (confirmé ou
   annulé), par une purge automatique chaque nuit (pg_cron, ADR 0013). Décision de Thibault du
-  2026-11-25 (6 mois auparavant).
+  2026-11-25 (6 mois auparavant). Depuis les comptes clients (ADR 0016) : un compte et tout
+  son historique sont supprimés **2 ans** après la fin de son dernier RDV ; un compte jamais
+  complété, après **7 jours** ; à tout moment par le client. La règle des 8 mois ne vaut plus
+  que pour les RDV sans compte.
+- Limite anti-abus : aussi **2 RDV futurs** max par compte.
 
 ## À confirmer avec le barber
 

@@ -11,6 +11,11 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_ANON_KEY?: string;
   /** Clé PUBLIQUE VAPID des notifications push (la clé privée reste dans l'Edge Function). */
   readonly VITE_VAPID_PUBLIC_KEY?: string;
+  /**
+   * Clé de SITE (publique) de Cloudflare Turnstile, le captcha de la demande de code (ADR 0016).
+   * La clé secrète va dans Supabase Auth (dashboard), jamais ici. Vide : pas de captcha (dev).
+   */
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 interface ImportMeta {

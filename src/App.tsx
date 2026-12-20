@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router";
 import { Layout } from "@/components/Layout";
+import { AccountPage } from "@/pages/AccountPage";
 import { AdminAccountPage } from "@/pages/admin/AdminAccountPage";
 import { AdminAvailabilitiesPage } from "@/pages/admin/AdminAvailabilitiesPage";
 import { AdminBookingDetailPage } from "@/pages/admin/AdminBookingDetailPage";
@@ -32,6 +33,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="reserver" element={<BookingPage />} />
         <Route path="annuler" element={<CancelPage />} />
+        <Route path="compte" element={<AccountPage />} />
         <Route path="conditions" element={<ConditionsPage />} />
         <Route path="mentions-legales" element={<LegalNoticePage />} />
         <Route path="politique-confidentialite" element={<PrivacyPolicyPage />} />

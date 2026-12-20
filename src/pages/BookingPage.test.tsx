@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useNavigate, type InitialEntry } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as accountAuth from "@/features/account/auth";
+import * as accountData from "@/features/account/data";
 import * as bookingData from "@/features/booking/data";
 import { calendarDays } from "@/features/booking/availability";
 import { firstBookableDay } from "@/features/booking/notice";
@@ -20,9 +22,32 @@ vi.mock("@/features/booking/data", async (importOriginal) => {
     getServices: vi.fn(),
     getAvailableDays: vi.fn(),
     getAvailableSlots: vi.fn(),
-    createBooking: vi.fn(),
   };
 });
+
+/** Compte client (ADR 0016) : session et profil simulés, aucune requête. */
+vi.mock("@/features/account/auth", async (importOriginal) => {
+  const original = await importOriginal<typeof accountAuth>();
+  return {
+    ...original,
+    getCustomerSession: vi.fn(),
+    requestCode: vi.fn(),
+    verifyCode: vi.fn(),
+    signOut: vi.fn(),
+  };
+});
+vi.mock("@/features/account/data", async (importOriginal) => {
+  const original = await importOriginal<typeof accountData>();
+  return { ...original, getMyProfile: vi.fn(), createMyBooking: vi.fn() };
+});
+
+const SESSION = { userId: "u1", email: "zoe@example.test" };
+const PROFILE = {
+  firstName: "Zoé",
+  lastName: "Durand",
+  phone: "0639980010",
+  email: "zoe@example.test",
+};
 
 const SERVICE = { id: "s1", name: "Coupe", durationMin: 60, priceLabel: null };
 const SLOT = {
@@ -78,20 +103,23 @@ beforeEach(() => {
   vi.mocked(bookingData.getAvailableDays).mockReset();
   vi.mocked(bookingData.getAvailableDays).mockImplementation(async () => defaultDays());
   vi.mocked(bookingData.getAvailableSlots).mockReset();
-  vi.mocked(bookingData.createBooking).mockReset();
+  vi.mocked(accountData.createMyBooking).mockReset();
+  vi.mocked(accountAuth.getCustomerSession).mockReset();
+  vi.mocked(accountAuth.getCustomerSession).mockResolvedValue(SESSION);
+  vi.mocked(accountAuth.signOut).mockReset();
+  vi.mocked(accountAuth.signOut).mockResolvedValue();
+  vi.mocked(accountData.getMyProfile).mockReset();
+  vi.mocked(accountData.getMyProfile).mockResolvedValue(PROFILE);
 });
 
-/** Prestation → jour → créneau → coordonnées → récapitulatif. */
+/** Prestation → jour → créneau → compte (déjà connecté, profil rempli) → récapitulatif. */
 async function goToSummary(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("radio", { name: /Coupe/ }));
   await user.click(screen.getByRole("button", { name: "Continuer" }));
   await user.click(await firstBookableDayRadio());
   await user.click(await screen.findByRole("radio", { name: /14:00 – 15:00/ }));
   await user.click(screen.getByRole("button", { name: "Continuer" }));
-  await user.type(screen.getByLabelText("Prénom"), "Zoé");
-  await user.type(screen.getByLabelText("Nom"), "Durand");
-  await user.type(screen.getByLabelText("Téléphone"), "0639980010");
-  await user.click(screen.getByRole("checkbox"));
+  await screen.findByText(/Tu réserves en tant que/);
   await user.click(screen.getByRole("button", { name: "Continuer" }));
 }
 
@@ -220,7 +248,7 @@ describe("BookingPage : rendez-vous à moins de 24 h", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SOON]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue({
+    vi.mocked(accountData.createMyBooking).mockResolvedValue({
       startsAt: SOON.startsAt,
       endsAt: SOON.endsAt,
       serviceName: "Coupe",
@@ -251,7 +279,7 @@ describe("BookingPage : rendez-vous à moins de 24 h", () => {
     };
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([LATER]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue({
+    vi.mocked(accountData.createMyBooking).mockResolvedValue({
       startsAt: LATER.startsAt,
       endsAt: LATER.endsAt,
       serviceName: "Coupe",
@@ -275,7 +303,7 @@ describe("BookingPage : envoi de la réservation", () => {
     vi.mocked(bookingData.getAvailableSlots)
       .mockResolvedValueOnce([SLOT, OTHER_SLOT])
       .mockResolvedValueOnce([OTHER_SLOT]);
-    vi.mocked(bookingData.createBooking).mockRejectedValue(
+    vi.mocked(accountData.createMyBooking).mockRejectedValue(
       new bookingData.BookingError("slot_unavailable"),
     );
     renderPage();
@@ -295,7 +323,7 @@ describe("BookingPage : envoi de la réservation", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockRejectedValue(
+    vi.mocked(accountData.createMyBooking).mockRejectedValue(
       new bookingData.BookingError("limit_reached"),
     );
     renderPage();
@@ -304,15 +332,20 @@ describe("BookingPage : envoi de la réservation", () => {
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/Réservation impossible avec ces coordonnées/);
-    expect(alert).not.toHaveTextContent(/déjà 2|avec ce téléphone/);
+    expect(alert).toHaveTextContent(/Réservation impossible pour le moment/);
+    expect(alert).toHaveTextContent(/Mon compte/);
+    expect(alert).not.toHaveTextContent(/plus de 2|déjà 2/);
+    // Ne dit pas si c'est le compte, le téléphone ou l'e-mail qui a déjà des RDV.
+    expect(alert).not.toHaveTextContent(/téléphone|e-mail/);
   });
 
   it("réseau coupé : on reste sur le récapitulatif avec un message et on peut réessayer", async () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockRejectedValue(new bookingData.BookingError("unknown"));
+    vi.mocked(accountData.createMyBooking).mockRejectedValue(
+      new bookingData.BookingError("unknown"),
+    );
     renderPage();
     await goToSummary(user);
 
@@ -326,7 +359,7 @@ describe("BookingPage : envoi de la réservation", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue({
+    vi.mocked(accountData.createMyBooking).mockResolvedValue({
       startsAt: SLOT.startsAt,
       endsAt: SLOT.endsAt,
       serviceName: "Coupe",
@@ -349,9 +382,14 @@ describe("BookingPage : envoi de la réservation", () => {
     expect(screen.getByText("mardi 15 janvier")).toBeVisible();
     expect(screen.getByText("14:00 – 15:00")).toBeVisible();
     expect(screen.getByText("Saint-Christophe-du-Bois")).toBeVisible();
-    expect(screen.getByText(/Tu ne recevras pas d'e-mail de confirmation/)).toBeVisible();
-    // Lien perdu : recours par Instagram (ADR 0015).
-    expect(screen.getByText(/Lien perdu \? Écris à Alix sur Instagram/)).toBeVisible();
+    // Le RDV est dans le compte (ADR 0016) ; le lien d'annulation reste un second moyen.
+    expect(screen.getByText(/Ton rendez-vous est enregistré dans ton compte/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Voir mon compte" })).toHaveAttribute(
+      "href",
+      "/compte",
+    );
+    // Lien perdu : le compte, ou Instagram (ADR 0015).
+    expect(screen.getByText(/Lien perdu \? Il reste ton compte, ou écris à Alix/)).toBeVisible();
     expect(screen.getByText(new RegExp(`/annuler#${TOKEN}`))).toBeVisible();
     expect(screen.queryByText("Adresse")).not.toBeInTheDocument();
 
@@ -416,7 +454,7 @@ const RECEIPT = {
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function requestKeys() {
-  return vi.mocked(bookingData.createBooking).mock.calls.map(([, key]) => key);
+  return vi.mocked(accountData.createMyBooking).mock.calls.map(([, key]) => key);
 }
 
 describe("BookingPage : clé d'idempotence (C-05)", () => {
@@ -426,7 +464,7 @@ describe("BookingPage : clé d'idempotence (C-05)", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking)
+    vi.mocked(accountData.createMyBooking)
       .mockRejectedValueOnce(new bookingData.BookingError("unknown"))
       .mockResolvedValueOnce(RECEIPT);
     renderPage();
@@ -443,18 +481,36 @@ describe("BookingPage : clé d'idempotence (C-05)", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("nouvelle clé si les coordonnées changent entre deux essais", async () => {
+  it("nouvelle clé si le compte change entre deux essais", async () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockRejectedValue(new bookingData.BookingError("unknown"));
+    vi.mocked(accountData.createMyBooking).mockRejectedValue(
+      new bookingData.BookingError("unknown"),
+    );
+    vi.mocked(accountAuth.requestCode).mockResolvedValue("leo@example.test");
+    vi.mocked(accountAuth.verifyCode).mockResolvedValue({
+      userId: "u2",
+      email: "leo@example.test",
+    });
     renderPage();
     await goToSummary(user);
 
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
     await screen.findByRole("alert");
     await user.click(screen.getByRole("button", { name: "Retour" }));
-    await user.type(await screen.findByLabelText("Prénom"), "e");
+    // « Ce n'est pas moi » : déconnexion, puis connexion avec un autre compte.
+    await user.click(await screen.findByRole("button", { name: "Ce n'est pas moi" }));
+    await user.type(await screen.findByLabelText("Ton e-mail"), "leo@example.test");
+    await user.click(screen.getByRole("button", { name: "Recevoir mon code" }));
+    await user.type(await screen.findByLabelText("Code reçu"), "123456");
+    // La session gardée dans le navigateur est désormais celle de Léo.
+    vi.mocked(accountAuth.getCustomerSession).mockResolvedValue({
+      userId: "u2",
+      email: "leo@example.test",
+    });
+    await user.click(screen.getByRole("button", { name: "Valider le code" }));
+    await screen.findByText(/Tu réserves en tant que/);
     await user.click(screen.getByRole("button", { name: "Continuer" }));
     await user.click(await screen.findByRole("button", { name: "Confirmer la réservation" }));
     await screen.findByRole("alert");
@@ -465,22 +521,38 @@ describe("BookingPage : clé d'idempotence (C-05)", () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 
-  it("retaper les mêmes coordonnées (même mise en forme près) garde la clé : le rejeu reste possible", async () => {
+  it("compte changé dans un autre onglet : rien n'est envoyé, retour à l'étape du compte", async () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockRejectedValue(new bookingData.BookingError("unknown"));
+    renderPage();
+    await goToSummary(user);
+
+    // Le récapitulatif affiche Zoé ; entre-temps, Léo s'est connecté dans un autre onglet.
+    vi.mocked(accountAuth.getCustomerSession).mockResolvedValue({
+      userId: "u2",
+      email: "leo@example.test",
+    });
+    await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
+
+    expect(await screen.findByRole("heading", { name: "Ton compte" })).toBeVisible();
+    expect(accountData.createMyBooking).not.toHaveBeenCalled();
+  });
+
+  it("revenir à l'étape du compte et continuer avec le même compte garde la clé : le rejeu reste possible", async () => {
+    const user = userEvent.setup();
+    vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
+    vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
+    vi.mocked(accountData.createMyBooking).mockRejectedValue(
+      new bookingData.BookingError("unknown"),
+    );
     renderPage();
     await goToSummary(user);
 
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
     await screen.findByRole("alert");
     await user.click(screen.getByRole("button", { name: "Retour" }));
-    // Efface puis retape le prénom, ajoute un espace au bord du téléphone : même réservation.
-    const firstName = await screen.findByLabelText("Prénom");
-    await user.clear(firstName);
-    await user.type(firstName, "Zoé");
-    await user.type(screen.getByLabelText("Téléphone"), " ");
+    await screen.findByText(/Tu réserves en tant que/);
     await user.click(screen.getByRole("button", { name: "Continuer" }));
     await user.click(await screen.findByRole("button", { name: "Confirmer la réservation" }));
     await screen.findByRole("alert");
@@ -494,7 +566,7 @@ describe("BookingPage : clé d'idempotence (C-05)", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking)
+    vi.mocked(accountData.createMyBooking)
       .mockRejectedValueOnce(new bookingData.BookingError("request_conflict"))
       .mockResolvedValueOnce(RECEIPT);
     renderPage();
@@ -524,9 +596,8 @@ describe("BookingPage : bouton Retour du navigateur (C-04)", () => {
     await goToSummary(user);
 
     await user.click(screen.getByRole("button", { name: "Retour du navigateur" }));
-    expect(await screen.findByRole("heading", { name: "Tes coordonnées" })).toHaveFocus();
-    expect(screen.getByLabelText("Prénom")).toHaveValue("Zoé");
-    expect(screen.getByLabelText("Téléphone")).toHaveValue("0639980010");
+    expect(await screen.findByRole("heading", { name: "Ton compte" })).toHaveFocus();
+    expect(await screen.findByText(/Tu réserves en tant que/)).toHaveTextContent("Zoé Durand");
 
     await user.click(screen.getByRole("button", { name: "Retour du navigateur" }));
     expect(await screen.findByRole("radio", { name: /14:00 – 15:00/ })).toBeChecked();
@@ -569,7 +640,7 @@ describe("BookingPage : bouton Retour du navigateur (C-04)", () => {
     await goToSummary(user);
 
     await user.click(screen.getByRole("button", { name: "Retour" }));
-    await screen.findByRole("heading", { name: "Tes coordonnées" });
+    await screen.findByRole("heading", { name: "Ton compte" });
     // Retour du site puis Suivant du navigateur : on retrouve le récapitulatif.
     await user.click(screen.getByRole("button", { name: "Suivant du navigateur" }));
     expect(await screen.findByRole("heading", { name: "Vérifie et confirme" })).toBeVisible();
@@ -579,7 +650,7 @@ describe("BookingPage : bouton Retour du navigateur (C-04)", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue(RECEIPT);
+    vi.mocked(accountData.createMyBooking).mockResolvedValue(RECEIPT);
     renderWithHistory();
     await goToSummary(user);
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
@@ -599,7 +670,7 @@ describe("BookingPage : rechargement de la confirmation (C-03)", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue(RECEIPT);
+    vi.mocked(accountData.createMyBooking).mockResolvedValue(RECEIPT);
     renderWithHistory();
     await goToSummary(user);
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
@@ -646,7 +717,7 @@ describe("BookingPage : rechargement de la confirmation (C-03)", () => {
     const user = userEvent.setup();
     vi.mocked(bookingData.getServices).mockResolvedValue([SERVICE]);
     vi.mocked(bookingData.getAvailableSlots).mockResolvedValue([SLOT]);
-    vi.mocked(bookingData.createBooking).mockResolvedValue(RECEIPT);
+    vi.mocked(accountData.createMyBooking).mockResolvedValue(RECEIPT);
     renderWithHistory();
     await goToSummary(user);
     await user.click(screen.getByRole("button", { name: "Confirmer la réservation" }));
