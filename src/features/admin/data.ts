@@ -155,6 +155,8 @@ export type AdminBooking = {
 export type AdminBookingDetails = AdminBooking & {
   phone: string | null;
   email: string | null;
+  /** Compte client qui a pris le RDV (ADR 0016) ; null pour un RDV pris sans compte. */
+  customerId: string | null;
 };
 
 /** « À venir » (pas encore terminés) ou « Passées » (terminés depuis 30 jours au plus). */
@@ -206,7 +208,12 @@ export async function getAdminBooking(id: string): Promise<AdminBookingDetails> 
   if (error) throw toAdminError(error);
   const row = data[0];
   if (!row) throw new AdminError("not_found");
-  return { ...toAdminBooking(row), phone: row.phone, email: row.email };
+  return {
+    ...toAdminBooking(row),
+    phone: row.phone,
+    email: row.email,
+    customerId: row.customer_id ?? null,
+  };
 }
 
 /**

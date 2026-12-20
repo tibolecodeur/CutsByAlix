@@ -249,9 +249,10 @@ test("parcours complet : créneau réel, lieu du créneau envoyé, confirmation 
   await continuer(page);
   expect(compte.codeRequests).toEqual([{ email: FAKE_CUSTOMER.email, captchaToken: undefined }]);
   expect(compte.verifications).toEqual(["000000", E2E_CODE]);
-  expect(compte.profileSaves).toEqual([
-    { p_first_name: "Zoé", p_last_name: "Durand", p_phone: "06 39 98 00 10" },
-  ]);
+  // L'enregistrement du profil part après l'appui : on attend la requête (machine lente).
+  await expect
+    .poll(() => compte.profileSaves)
+    .toEqual([{ p_first_name: "Zoé", p_last_name: "Durand", p_phone: "06 39 98 00 10" }]);
 
   // Étape 4 : récapitulatif, puis envoi.
   await expect(page.getByRole("heading", { level: 2, name: "Vérifie et confirme" })).toBeFocused();

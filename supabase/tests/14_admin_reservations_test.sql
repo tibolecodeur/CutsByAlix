@@ -177,7 +177,8 @@ select set_eq(
         -- Comptes clients (ADR 0016) : fonctions du client et fiches admin.
         'public.get_my_profile', 'public.save_my_profile', 'public.create_my_booking',
         'public.list_my_bookings', 'public.cancel_my_booking', 'public.delete_my_account',
-        'public.admin_list_customers', 'public.admin_get_customer_bookings'],
+        'public.admin_list_customers', 'public.admin_get_customer',
+        'public.admin_get_customer_bookings'],
   'authenticated n''exécute que les fonctions admin, de compte client et les 4 aides des policies');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -180,7 +180,14 @@ dans Claude Code). Claude coche les cases quand une étape est terminée et vali
         jour, widget redessiné après chaque essai). Ancienne réservation anonyme retirée du
         front. Vitest + e2e (`e2e/compte.spec.ts`, faux Supabase Auth `mockCustomerAuth`).
         À livrer AVEC A (le front d'avant appelait `create_booking`, désormais fermé).
-  - [ ] **C. Admin clients** : /admin/clients et fiche.
+  - [x] **C. Admin clients** : onglet « Clients » (6e de la barre admin), /admin/clients
+        (liste triée par nom, compteurs, recherche sans accents sur nom, e-mail, téléphone,
+        jamais dans l'URL ; pas de coordonnées dans la liste), /admin/clients/:id (fiche :
+        Appeler / SMS / E-mail, client depuis, RDV honorés / à venir / annulés, historique daté
+        avec l'année), lien « Voir la fiche client » depuis le détail d'un RDV (migration
+        `…_admin_client_du_rdv.sql` : `admin_get_booking` renvoie `customer_id`, nouvelle
+        `admin_get_customer` pour la fiche d'un seul client). pgTAP 32,
+        Vitest, e2e `admin-clients.spec.ts`.
   - [ ] **D. RGPD, docs, mise en ligne** : confidentialité (compte, 2 ans, Cloudflare
         Turnstile), conditions, README, DEPLOIEMENT (domaine + SMTP obligatoires,
         `enable_signup`, `enable_confirmations`, captcha, `site_url`, ligne `admins` aussitôt).

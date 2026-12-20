@@ -3,6 +3,7 @@ import {
   addDaysToKey,
   dayKeyParts,
   formatDayKey,
+  formatDate,
   formatLongDay,
   formatTime,
   isoWeekday,
@@ -42,6 +43,10 @@ describe("formatage", () => {
   it("affiche l'heure et le jour de Paris", () => {
     expect(formatTime("2026-10-13T12:00:00Z")).toBe("14:00");
     expect(formatLongDay("2026-10-13T12:00:00Z")).toBe("mardi 13 octobre");
+    // Avec l'année (historique client, fiche admin), jour à Paris : 23 h 30 UTC le 31 déc.
+    // est déjà le 1er janvier à Paris.
+    expect(formatDate("2026-10-13T12:00:00Z")).toBe("13 oct. 2026");
+    expect(formatDate("2026-12-31T23:30:00Z")).toBe("1 janv. 2027");
     expect(formatDayKey("2026-10-13")).toBe("mardi 13 octobre");
     expect(dayKeyParts("2026-10-01")).toEqual({ dayNumber: "1", shortMonth: "oct." });
   });
