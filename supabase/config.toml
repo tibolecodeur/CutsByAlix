@@ -176,9 +176,12 @@ enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
-# Inscriptions publiques désactivées (miroir du distant) : le compte admin est créé à la main.
+# Inscriptions ouvertes depuis les comptes clients (ADR 0016) : un client crée son compte en
+# saisissant le code reçu par e-mail. L'admin reste créé à la main (table public.admins) et
+# n'est admin qu'avec une session ouverte par mot de passe (private.is_admin). À reproduire
+# dans le dashboard du projet distant (docs/DEPLOIEMENT.md).
 # Allow/disallow new user signups to your project.
-enable_signup = false
+enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
@@ -225,21 +228,27 @@ web3 = 30
 # secret = ""
 
 [auth.email]
+# Comptes clients : connexion par code à 6 chiffres envoyé par e-mail (ADR 0016).
 # Allow/disallow new user signups via email to your project.
-enable_signup = false
+enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# OBLIGATOIRE avec les inscriptions ouvertes : sinon une inscription par mot de passe (possible
+# par l'API même si le site ne la propose pas) recevrait une adresse « confirmée » sans preuve,
+# et pourrait réserver au nom de quelqu'un d'autre. Le code e-mail confirme l'adresse.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+# Un nouveau code au plus toutes les 60 s par adresse (anti-abus).
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Code valable 10 minutes.
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -250,6 +259,16 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# E-mails du code de connexion, en français (ADR 0016). « confirmation » : première connexion
+# (création du compte) ; « magic_link » : connexions suivantes. Même texte, avec le code.
+[auth.email.template.confirmation]
+subject = "Ton code CutsByAlix"
+content_path = "./supabase/templates/code-connexion.html"
+
+[auth.email.template.magic_link]
+subject = "Ton code CutsByAlix"
+content_path = "./supabase/templates/code-connexion.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

@@ -32,6 +32,12 @@ export function NavMenu() {
           </li>
         ))}
         <li>
+          {/* Compte client (ADR 0016) : mes RDV, connexion par code e-mail. */}
+          <NavLink to="/compte" className={LINK_CLASS}>
+            Mon compte
+          </NavLink>
+        </li>
+        <li>
           {/* NavLink ajoute lui-même aria-current="page" quand on est sur /reserver. */}
           <NavLink to="/reserver" className={LINK_CLASS}>
             Réserver

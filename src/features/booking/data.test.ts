@@ -2,13 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BookingError,
   cancelBooking,
-  createBooking,
   getAvailableDays,
   getAvailableSlots,
   getBooking,
   getServices,
   isUuid,
-  type NewBooking,
 } from "@/features/booking/data";
 import { getSupabase, SupabaseConfigError } from "@/lib/supabase";
 import { fakeSupabaseClient, SERVICE_ROWS, type FakeQueryResult } from "@/test/fakeSupabase";
@@ -29,21 +27,6 @@ function mockSupabase(result: FakeQueryResult) {
 const SERVICE_ID = "10000000-0000-4000-8000-000000000001";
 const LOCATION_ID = "20000000-0000-4000-8000-000000000001";
 const TOKEN = "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b";
-const REQUEST_ID = "5b0c3e1a-9d2f-4a6b-8c7d-1e2f3a4b5c6d";
-
-function bookingInput(overrides: Partial<NewBooking> = {}): NewBooking {
-  return {
-    serviceId: SERVICE_ID,
-    startsAt: "2026-10-20T12:00:00.000Z", // mardi 20, 14 h à Paris
-    locationId: LOCATION_ID,
-    firstName: " Zoé ",
-    lastName: "Durand",
-    phone: " 06 39 98 00 10 ",
-    email: "",
-    website: "",
-    ...overrides,
-  };
-}
 
 async function expectBookingError(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toBeInstanceOf(BookingError);
@@ -209,172 +192,12 @@ describe("getAvailableSlots", () => {
   });
 });
 
-describe("createBooking", () => {
-  it("envoie le créneau, son lieu et les coordonnées à la RPC, sans délai d'abandon", async () => {
-    const calls = mockSupabase({
-      data: [
-        {
-          starts_at: "2026-10-20T12:00:00+00:00",
-          ends_at: "2026-10-20T13:00:00+00:00",
-          service_name: "Coupe",
-          location_label: "Les Ponts-de-Cé",
-          cancel_token: TOKEN,
-        },
-      ],
-      error: null,
-    });
-
-    const receipt = await createBooking(bookingInput(), REQUEST_ID);
-
-    expect(receipt).toEqual({
-      startsAt: "2026-10-20T12:00:00+00:00",
-      endsAt: "2026-10-20T13:00:00+00:00",
-      serviceName: "Coupe",
-      locationLabel: "Les Ponts-de-Cé",
-      cancelToken: TOKEN,
-    });
-    expect(isUuid(receipt.cancelToken)).toBe(true);
-    // Champs vides envoyés à null ; nettoyage et validation complets côté base. Pas
-    // d'`abortSignal` : couper la requête n'annulerait pas la réservation en base.
-    expect(calls.map(({ method, args }) => [method, ...args])).toEqual([
-      [
-        "rpc",
-        "create_booking",
-        {
-          p_service_id: SERVICE_ID,
-          p_starts_at: "2026-10-20T12:00:00.000Z",
-          p_location_id: LOCATION_ID,
-          p_first_name: " Zoé ",
-          p_last_name: "Durand",
-          p_phone: "06 39 98 00 10",
-          p_email: null,
-          p_website: null,
-          p_request_id: REQUEST_ID,
-        },
-      ],
-    ]);
-  });
-
-  it("sans source aléatoire sûre, envoie p_request_id à null (comportement d'avant)", async () => {
-    const calls = mockSupabase({
-      data: null,
-      error: { code: "P0001", message: "slot_unavailable" },
-    });
-    await expectBookingError(createBooking(bookingInput(), null), "slot_unavailable");
-    expect(calls[0]!.args[1]).toMatchObject({ p_request_id: null });
-  });
-
-  it("transmet le honeypot rempli tel quel : c'est la base qui refuse", async () => {
-    const calls = mockSupabase({
-      data: null,
-      error: { code: "P0001", message: "invalid_input" },
-    });
-    await expectBookingError(
-      createBooking(bookingInput({ website: "spam" }), REQUEST_ID),
-      "invalid_input",
-    );
-    expect(calls[0]!.args[1]).toMatchObject({ p_website: "spam" });
-  });
-
-  it.each([
-    "invalid_input",
-    "slot_unavailable",
-    "too_soon",
-    "too_far",
-    "limit_reached",
-    "rate_limited",
-    "request_conflict",
-  ])("traduit l'erreur métier %s de la base", async (code) => {
-    mockSupabase({ data: null, error: { code: "P0001", message: code } });
-    await expectBookingError(createBooking(bookingInput(), REQUEST_ID), code);
-  });
-
-  it("classe en « unknown » une erreur réseau, une panne, ou un message inconnu", async () => {
-    mockSupabase({ data: null, error: { code: "", message: "TypeError: Failed to fetch" } });
-    await expectBookingError(createBooking(bookingInput(), REQUEST_ID), "unknown");
-
-    // Même message qu'une clé connue, mais pas une exception métier (code différent).
-    mockSupabase({ data: null, error: { code: "42501", message: "slot_unavailable" } });
-    await expectBookingError(createBooking(bookingInput(), REQUEST_ID), "unknown");
-
-    mockSupabase({ data: null, error: { code: "P0001", message: "autre_chose" } });
-    await expectBookingError(createBooking(bookingInput(), REQUEST_ID), "unknown");
-  });
-
-  it.each([
-    ["sans ligne", []],
-    ["vide", null],
-    ["de forme inattendue", { unexpected: true }],
-    [
-      "avec deux lignes",
-      [
-        {
-          starts_at: "2026-10-20T12:00:00+00:00",
-          ends_at: "2026-10-20T13:00:00+00:00",
-          service_name: "Coupe",
-          location_label: "Lieu",
-          cancel_token: TOKEN,
-        },
-        {
-          starts_at: "2026-10-20T12:00:00+00:00",
-          ends_at: "2026-10-20T13:00:00+00:00",
-          service_name: "Coupe",
-          location_label: "Lieu",
-          cancel_token: TOKEN,
-        },
-      ],
-    ],
-    [
-      "avec un jeton mal formé",
-      [
-        {
-          starts_at: "2026-10-20T12:00:00+00:00",
-          ends_at: "2026-10-20T13:00:00+00:00",
-          service_name: "Coupe",
-          location_label: "Lieu",
-          cancel_token: "abc",
-        },
-      ],
-    ],
-  ])(
-    "refuse une réponse %s (C-02) : invalid_response, jamais un faux succès",
-    async (_label, data) => {
-      mockSupabase({ data, error: null });
-      await expectBookingError(createBooking(bookingInput(), REQUEST_ID), "invalid_response");
-    },
-  );
-
-  it("classe en « unknown » une config manquante", async () => {
-    vi.mocked(getSupabase).mockImplementation(() => {
-      throw new SupabaseConfigError();
-    });
-    await expectBookingError(createBooking(bookingInput(), REQUEST_ID), "unknown");
-  });
-
-  it("base SANS la migration d'idempotence (PGRST202) : « unknown », aucun détail recopié", async () => {
-    // Réponse réelle de PostgREST (HTTP 404) quand le nouveau front envoie p_request_id à une
-    // base qui n'a pas encore la fonction à 9 paramètres (ADR 0009, ordre de mise en production).
-    const message =
-      "Could not find the function public.create_booking(p_email, p_first_name, p_request_id) in the schema cache";
-    mockSupabase({ data: null, error: { code: "PGRST202", message } });
-    const error = await createBooking(bookingInput(), REQUEST_ID).catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(BookingError);
-    expect(error).toMatchObject({ code: "unknown", message: "unknown" });
-    expect(String(error)).not.toMatch(/PGRST|create_booking|schema cache|p_request_id/);
-  });
-
-  it("ne recopie jamais le message brut de la base dans l'erreur", async () => {
-    mockSupabase({
-      data: null,
-      error: { code: "XX000", message: `détail interne ${TOKEN} 0639980010` },
-    });
-    const error = await createBooking(bookingInput(), REQUEST_ID).catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(BookingError);
-    expect((error as Error).message).toBe("unknown");
+describe("isUuid", () => {
+  it("reconnaît un jeton bien formé, quelle que soit la casse", () => {
+    expect(isUuid(TOKEN)).toBe(true);
+    expect(isUuid(TOKEN.toUpperCase())).toBe(true);
+    expect(isUuid("abc")).toBe(false);
+    expect(isUuid(`${TOKEN}x`)).toBe(false);
   });
 });
 

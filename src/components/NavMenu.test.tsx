@@ -16,13 +16,14 @@ function renderAt(route: string) {
 }
 
 describe("NavMenu", () => {
-  it("affiche les ancres de l'accueil puis le lien vers /reserver, dans cet ordre", () => {
+  it("affiche les ancres de l'accueil, « Mon compte » puis le lien vers /reserver, dans cet ordre", () => {
     renderAt("/");
 
     const attendus = [
       { nom: "Prestations", href: "/#prestations" },
       { nom: "Galerie", href: "/#galerie" },
       { nom: "Comment réserver", href: "/#reserver" },
+      { nom: "Mon compte", href: "/compte" },
       { nom: "Réserver", href: "/reserver" },
     ];
     const liens = screen.getAllByRole("link");
@@ -45,6 +46,14 @@ describe("NavMenu", () => {
   it("marque « Réserver » avec aria-current sur /reserver", () => {
     renderAt("/reserver");
     expect(screen.getByRole("link", { name: "Réserver" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("marque « Mon compte » avec aria-current sur /compte", () => {
+    renderAt("/compte");
+    expect(screen.getByRole("link", { name: "Mon compte" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("ne marque aucune ancre comme active sur l'accueil (elles pointent toutes vers /)", () => {

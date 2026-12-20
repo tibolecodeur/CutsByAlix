@@ -241,7 +241,49 @@ type AdminListBookingsFunction = {
 };
 type AdminGetBookingFunction = {
   Args: { p_id: string };
-  Returns: (AdminBookingListRow & { phone: string | null; email: string | null })[];
+  Returns: (AdminBookingListRow & {
+    phone: string | null;
+    email: string | null;
+    /** Compte qui a pris le RDV (migration …_admin_client_du_rdv.sql) ; null sans compte. */
+    customer_id: string | null;
+  })[];
+};
+
+/** Ligne de `admin_list_customers` (ADR 0016) : un client et ses compteurs de RDV. */
+export type AdminCustomerRow = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  created_at: string;
+  past_count: number;
+  upcoming_count: number;
+  cancelled_count: number;
+  /** Début du dernier RDV honoré, null s'il n'en a aucun. */
+  last_booking_at: string | null;
+};
+type AdminListCustomersFunction = {
+  Args: Record<string, never>;
+  Returns: AdminCustomerRow[];
+};
+/** Fiche d'un seul client (mêmes colonnes) ; inconnu : exception `not_found`. */
+type AdminGetCustomerFunction = {
+  Args: { p_customer_id: string };
+  Returns: AdminCustomerRow[];
+};
+/** Historique d'un client, du plus récent au plus ancien. */
+type AdminGetCustomerBookingsFunction = {
+  Args: { p_customer_id: string };
+  Returns: {
+    id: string;
+    starts_at: string;
+    ends_at: string;
+    service_name: string;
+    location_label: string;
+    status: "confirmed" | "cancelled";
+    cancelled_by: CancelledBy | null;
+  }[];
 };
 /** `true` annulé maintenant ; `false` déjà annulé (double clic, rejeu). */
 type AdminCancelBookingFunction = {
@@ -332,6 +374,48 @@ type AdminGalleryOrphansFunction = {
   Returns: string[];
 };
 
+/**
+ * Comptes clients (migration …_comptes_clients.sql, ADR 0016). Fonctions `authenticated`
+ * seulement, identité = auth.uid(). Erreurs P0001 : not_signed_in, profile_required,
+ * invalid_input, upcoming_booking, + celles de create_booking.
+ */
+type CustomerProfileRow = {
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  email: string;
+};
+type GetMyProfileFunction = { Args: Record<string, never>; Returns: CustomerProfileRow[] };
+type SaveMyProfileFunction = {
+  Args: { p_first_name: string; p_last_name: string; p_phone?: string | null };
+  Returns: CustomerProfileRow[];
+};
+type CreateMyBookingFunction = {
+  Args: {
+    p_service_id: string;
+    p_starts_at: string;
+    p_location_id: string;
+    /** Honeypot : vide pour un humain. */
+    p_website?: string | null;
+    /** Clé d'idempotence (ADR 0009). */
+    p_request_id?: string | null;
+  };
+  Returns: CreateBookingFunction["Returns"];
+};
+export type MyBookingRow = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  service_name: string;
+  location_label: string;
+  status: "confirmed" | "cancelled";
+  cancelled_by: CancelledBy | null;
+  can_cancel: boolean;
+};
+type ListMyBookingsFunction = { Args: Record<string, never>; Returns: MyBookingRow[] };
+type CancelMyBookingFunction = { Args: { p_id: string }; Returns: boolean };
+type DeleteMyAccountFunction = { Args: Record<string, never>; Returns: boolean };
+
 export type Database = {
   public: {
     Tables: {
@@ -354,6 +438,9 @@ export type Database = {
       admin_list_bookings: AdminListBookingsFunction;
       admin_get_booking: AdminGetBookingFunction;
       admin_cancel_booking: AdminCancelBookingFunction;
+      admin_list_customers: AdminListCustomersFunction;
+      admin_get_customer: AdminGetCustomerFunction;
+      admin_get_customer_bookings: AdminGetCustomerBookingsFunction;
       admin_list_gallery_items: AdminListGalleryItemsFunction;
       admin_add_gallery_item: AdminAddGalleryItemFunction;
       admin_set_gallery_item_published: AdminSetGalleryItemPublishedFunction;
@@ -366,6 +453,12 @@ export type Database = {
       admin_delete_push_subscription: AdminDeletePushSubscriptionFunction;
       admin_delete_push_subscriptions: AdminDeletePushSubscriptionsFunction;
       admin_send_test_push: AdminSendTestPushFunction;
+      get_my_profile: GetMyProfileFunction;
+      save_my_profile: SaveMyProfileFunction;
+      create_my_booking: CreateMyBookingFunction;
+      list_my_bookings: ListMyBookingsFunction;
+      cancel_my_booking: CancelMyBookingFunction;
+      delete_my_account: DeleteMyAccountFunction;
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

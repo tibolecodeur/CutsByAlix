@@ -144,7 +144,7 @@ reset role;
 -- 3. Connecté SANS ligne dans admins : « forbidden » partout.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 select throws_ok('select * from public.admin_booking_rules()', '42501', 'forbidden',
   'non-admin : ne lit pas les règles');
 select throws_ok('select * from public.admin_list_availabilities()', '42501', 'forbidden',
@@ -164,7 +164,7 @@ select is((select count(*) from public.availabilities), 5::bigint,
 -- 4. Admin : lieux réduits à id, public_label, active ; aucune écriture directe.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select results_eq(
   'select id, public_label, active from public.locations order by public_label',
   $$values ('20000000-0000-4000-8000-000000000002'::uuid, 'Ville deux'::text, false),

@@ -73,6 +73,7 @@ const URLS = [
   `${SITE}/index.html`,
   `${SITE}/reserver`,
   `${SITE}/annuler`,
+  `${SITE}/compte`,
   `${SITE}/admin`,
   `${SITE}/admin/galerie`,
   `${SITE}/admin.webmanifest`,
@@ -112,7 +113,7 @@ describe("public/_headers : en-têtes effectifs", () => {
     for (const url of URLS) expect(header(url, "X-Robots-Tag")).toBe("noindex, nofollow");
   });
 
-  it("noindex conservé sans la règle globale : aperçus *.pages.dev, /annuler, /admin", () => {
+  it("noindex conservé sans la règle globale : aperçus *.pages.dev, /annuler, /compte, /admin", () => {
     // Simule la mise en ligne : on retire le noindex de la règle /*.
     const golive = read("public/_headers").replace(/^\s+X-Robots-Tag:.*$/m, "");
     const robotsOf = (url: string) => {
@@ -130,6 +131,7 @@ describe("public/_headers : en-têtes effectifs", () => {
     expect(robotsOf("https://site-barber.pages.dev/")).toBe("noindex, nofollow");
     expect(robotsOf(`${PREVIEW}/`)).toBe("noindex, nofollow");
     expect(robotsOf(`${SITE}/annuler`)).toBe("noindex, nofollow");
+    expect(robotsOf(`${SITE}/compte`)).toBe("noindex, nofollow");
     expect(robotsOf(`${SITE}/admin`)).toBe("noindex, nofollow");
     expect(robotsOf(`${SITE}/media/galerie/coupe-01.webp`)).toBe("noindex, nofollow, noimageindex");
   });
@@ -165,11 +167,13 @@ describe("public/_headers : en-têtes effectifs", () => {
     }
   });
 
-  it("CSP : tout en 'self', Supabase seul autorisé, ni inline ni eval", () => {
+  it("CSP : tout en 'self', Supabase et le captcha Turnstile seuls autorisés, ni inline ni eval", () => {
     const csp = header(`${SITE}/`, "Content-Security-Policy");
     const supabase = "https://ffamilzutmiukspofcmf.supabase.co";
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("script-src 'self';");
+    // Seul script tiers : le captcha de la demande de code de connexion (ADR 0016).
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;");
+    expect(csp).toContain("frame-src https://challenges.cloudflare.com;");
     expect(csp).toContain("style-src 'self';");
     // 'self' : l'import des photos de la vitrine lit /media/galerie/ (même domaine).
     expect(csp).toContain(`connect-src 'self' ${supabase};`);

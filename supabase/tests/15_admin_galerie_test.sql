@@ -52,11 +52,11 @@ insert into public.gallery_items (id, image_path, alt_text, width, height, sort_
 -- Raccourcis de rôle.
 create function pg_temp.as_admin() returns void language sql as $$
   select set_config('role', 'authenticated', true),
-         set_config('request.jwt.claims', '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}', true);
+         set_config('request.jwt.claims', '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}', true);
 $$;
 create function pg_temp.as_curious() returns void language sql as $$
   select set_config('role', 'authenticated', true),
-         set_config('request.jwt.claims', '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}', true);
+         set_config('request.jwt.claims', '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}', true);
 $$;
 grant execute on function pg_temp.as_admin(), pg_temp.as_curious() to anon, authenticated;
 

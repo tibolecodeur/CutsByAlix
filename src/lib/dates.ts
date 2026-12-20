@@ -35,6 +35,13 @@ const timeFormatter = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const shortDateFormatter = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: PARIS_TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
 const longDayFormatter = new Intl.DateTimeFormat("fr-FR", {
   timeZone: PARIS_TIME_ZONE,
   weekday: "long",
@@ -98,6 +105,11 @@ export function formatTime(value: Date | string): string {
 /** « mardi 13 octobre » (jour à Paris de cet instant). */
 export function formatLongDay(value: Date | string): string {
   return longDayFormatter.format(toDate(value));
+}
+
+/** « 13 oct. 2026 » (jour à Paris de cet instant) : dates d'historique, avec l'année. */
+export function formatDate(value: Date | string): string {
+  return shortDateFormatter.format(toDate(value));
 }
 
 /** « mardi 13 octobre » pour un jour calendaire. */

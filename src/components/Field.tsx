@@ -44,7 +44,7 @@ export function Field({ id, label, hint, error, describedBy, suffix, ...inputPro
   );
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-field className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-semibold">
         {label}
       </label>

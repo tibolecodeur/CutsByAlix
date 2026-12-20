@@ -166,10 +166,33 @@ dans Claude Code). Claude coche les cases quand une étape est terminée et vali
       Instagram, **sans** lien d'annulation (agendas synchronisés dans le cloud). Message d'aide
       dans le navigateur intégré d'Instagram. Vitest + e2e. À vérifier sur vrai iPhone et vrai
       Android (`docs/TESTS-APPAREILS.md` §2.8).
-- [ ] **E-mail de confirmation facultatif** (décision du 2026-12-17, attend un nom de domaine) :
-      avant de réserver, choix obligatoire « Par e-mail » (champ e-mail alors obligatoire) ou
-      « Dans mon agenda » ; l'e-mail contient le récapitulatif, le `.ics` en pièce jointe et le
-      lien d'annulation. Pas de SMS (payant). Mode plan + `relecteur-securite`.
+- [ ] ~~E-mail de confirmation facultatif~~ : remplacé le 2026-12-17 par les comptes clients
+      (ADR 0016, plan en 4 consignes) :
+  - [x] **A. Base et sécurité** : `customers`, `bookings.customer_id`, fonctions `*_my_*`,
+        `create_booking` fermé, admin seulement par mot de passe (`amr`), fiches admin, purge
+        2 ans / 7 jours, Auth par code e-mail (`config.toml`, modèle en français). pgTAP 31 +
+        tests adaptés ; parcours réel vérifié en local (code lu dans Mailpit).
+  - [x] **B. Front client** : étape 3 « Ton compte » dans /reserver (e-mail → code → profil
+        à la 1re fois, « Ce n'est pas moi »), récapitulatif avec le profil, confirmation qui
+        renvoie vers le compte (le lien d'annulation reste) ; /compte (mes RDV, annuler en deux
+        temps, agenda, historique, mes informations, déconnexion, suppression du compte) ; lien
+        « Mon compte » dans le menu ; captcha Turnstile sur la demande de code (CSP mise à
+        jour, widget redessiné après chaque essai). Ancienne réservation anonyme retirée du
+        front. Vitest + e2e (`e2e/compte.spec.ts`, faux Supabase Auth `mockCustomerAuth`).
+        À livrer AVEC A (le front d'avant appelait `create_booking`, désormais fermé).
+  - [x] **C. Admin clients** : onglet « Clients » (6e de la barre admin), /admin/clients
+        (liste triée par nom, compteurs, recherche sans accents sur nom, e-mail, téléphone,
+        jamais dans l'URL ; pas de coordonnées dans la liste), /admin/clients/:id (fiche :
+        Appeler / SMS / E-mail, client depuis, RDV honorés / à venir / annulés, historique daté
+        avec l'année), lien « Voir la fiche client » depuis le détail d'un RDV (migration
+        `…_admin_client_du_rdv.sql` : `admin_get_booking` renvoie `customer_id`, nouvelle
+        `admin_get_customer` pour la fiche d'un seul client). pgTAP 32,
+        Vitest, e2e `admin-clients.spec.ts`.
+  - [ ] **D. RGPD, docs, mise en ligne** : confidentialité (compte, 2 ans, Cloudflare
+        Turnstile), conditions, README, DEPLOIEMENT (domaine + SMTP obligatoires,
+        `enable_signup`, `enable_confirmations`, captcha, `site_url`, ligne `admins` aussitôt).
+  - [ ] **Plus tard** : double authentification (TOTP) de l'admin, `aal2` exigé par
+        `is_admin` (reportée le 2026-12-17).
 - [ ] Formulaire : `required` (ou équivalent via Zod / react-hook-form) et zones `aria-live`
       pour les créneaux, les erreurs et la confirmation _(reporté depuis le squelette des pages)_
 - [ ] Accessibilité : déplacer le focus (h1 ou `main`) après un changement de page, pour que

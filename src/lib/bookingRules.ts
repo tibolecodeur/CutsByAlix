@@ -12,7 +12,7 @@ export const BOOKING_RULES = {
   maxAdvanceDays: 28,
   /** Annulation client possible jusqu'à X heures avant le RDV. */
   cancelNoticeHours: 24,
-  /** RDV futurs maximum par téléphone ou par email. */
+  /** RDV futurs maximum par compte, par téléphone ou par e-mail. */
   maxFutureBookings: 2,
 } as const;
 

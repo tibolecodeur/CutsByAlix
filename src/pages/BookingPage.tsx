@@ -3,20 +3,21 @@ import { useLocation, useNavigate } from "react-router";
 import { PageMeta } from "@/components/PageMeta";
 import { PageHeader, Section } from "@/components/Section";
 import type { AvailableSlot, BookingReceipt } from "@/features/booking/data";
+import type { CustomerSession } from "@/features/account/auth";
+import type { CustomerProfile } from "@/features/account/data";
 import { clearReceipt, loadReceipt, saveReceipt } from "@/features/booking/receiptStorage";
-import { contactFingerprint, type ContactForm } from "@/features/booking/validation";
 import type { DayKey } from "@/lib/dates";
 import { secureRandomUuid } from "@/lib/uuid";
+import { AccountStep } from "@/pages/booking/AccountStep";
 import { ConfirmationStep } from "@/pages/booking/ConfirmationStep";
-import { ContactStep } from "@/pages/booking/ContactStep";
 import { ServiceStep } from "@/pages/booking/ServiceStep";
 import { SlotStep } from "@/pages/booking/SlotStep";
 import { SummaryStep } from "@/pages/booking/SummaryStep";
 
-type Step = "service" | "slot" | "contact" | "summary" | "done";
+type Step = "service" | "slot" | "account" | "summary" | "done";
 
 /** Ordre des étapes : chacune est UNE entrée de l'historique, dans cet ordre. */
-const STEP_ORDER: readonly Step[] = ["service", "slot", "contact", "summary"];
+const STEP_ORDER: readonly Step[] = ["service", "slot", "account", "summary"];
 
 /**
  * Ce que l'on range dans `history.state` : l'étape seulement, jamais une donnée saisie.
@@ -29,17 +30,9 @@ function readFlowStep(state: unknown): Step | null {
   return step && (STEP_ORDER.includes(step) || step === "done") ? step : null;
 }
 
-const EMPTY_CONTACT: ContactForm = {
-  firstName: "",
-  lastName: "",
-  phone: "",
-  email: "",
-  consent: false,
-};
-
 /**
- * Parcours de réservation en étapes : prestation → jour et créneau → coordonnées →
- * récapitulatif → confirmation. Le client choisit un créneau, jamais un lieu : chaque créneau
+ * Parcours de réservation en étapes : prestation → jour et créneau → compte (connexion par
+ * code e-mail, ADR 0016) → récapitulatif → confirmation. Le client choisit un créneau, jamais un lieu : chaque créneau
  * porte le lieu fixé par le barber dans sa disponibilité (libellé public seulement).
  *
  * Tout l'état du parcours vit ICI, dans le parent (« remonter l'état ») : chaque étape
@@ -90,21 +83,26 @@ export function BookingPage() {
   const [day, setDay] = useState<DayKey | null>(null);
   const [slot, setSlot] = useState<AvailableSlot | null>(null);
   const [slotNotice, setSlotNotice] = useState<string | null>(null);
-  const [contact, setContact] = useState<ContactForm>(EMPTY_CONTACT);
+  // Compte du client, connu après l'étape « Ton compte ». Jamais stocké par la page : la
+  // session vit dans le client Supabase « compte » (localStorage), le profil en base.
+  const [account, setAccount] = useState<{
+    session: CustomerSession;
+    profile: CustomerProfile;
+  } | null>(null);
   const [website, setWebsite] = useState("");
   // Clé d'idempotence (C-05, ADR 0009) : la même pour tous les essais d'UNE réservation. Elle est
   // décidée au moment de l'ENVOI, pas à chaque frappe : on retient l'empreinte de la dernière
-  // réservation envoyée avec sa clé. Même empreinte (même prestation, même créneau, mêmes
-  // coordonnées après nettoyage) = même clé ; sinon une nouvelle. Les états intermédiaires
+  // réservation envoyée avec sa clé. Même empreinte (même prestation, même créneau, même
+  // compte) = même clé ; sinon une nouvelle. Les états intermédiaires
   // d'une saisie (champ effacé puis retapé) n'ont ainsi aucun effet.
   const lastRequest = useRef<{ fingerprint: string; key: string | null } | null>(null);
   function getRequestId(): string | null {
-    if (service === null || slot === null) return null;
+    if (service === null || slot === null || account === null) return null;
     const fingerprint = JSON.stringify([
       service.id,
       slot.startsAt,
       slot.locationId,
-      contactFingerprint(contact),
+      account.session.userId,
     ]);
     if (lastRequest.current?.fingerprint !== fingerprint) {
       lastRequest.current = { fingerprint, key: secureRandomUuid() };
@@ -172,7 +170,9 @@ export function BookingPage() {
         ? "service"
         : step === "slot" || slot === null
           ? "slot"
-          : step;
+          : step === "summary" && account === null
+            ? "account"
+            : step;
 
   function renderStep() {
     if (view === "done" && receipt) {
@@ -199,20 +199,19 @@ export function BookingPage() {
           onDayChange={changeDay}
           onSlotChange={setSlot}
           onBack={() => goBack("service")}
-          onNext={() => goTo("contact")}
+          onNext={() => goTo("account")}
         />
       );
     }
-    if (view === "contact") {
+    if (view === "account" || account === null) {
       return (
-        <ContactStep
-          contact={contact}
-          website={website}
+        <AccountStep
           focusOnMount={hasNavigated}
-          onChange={setContact}
-          onWebsiteChange={setWebsite}
           onBack={() => goBack("slot")}
-          onNext={() => goTo("summary")}
+          onReady={(session, profile) => {
+            setAccount({ session, profile });
+            goTo("summary");
+          }}
         />
       );
     }
@@ -221,11 +220,17 @@ export function BookingPage() {
         serviceId={service.id}
         serviceName={service.name}
         slot={slot}
-        contact={contact}
+        profile={account.profile}
+        userId={account.session.userId}
         website={website}
+        onWebsiteChange={setWebsite}
         getRequestId={getRequestId}
         focusOnMount={hasNavigated}
-        onBack={() => goBack("contact")}
+        onBack={() => goBack("account")}
+        onAccountLost={() => {
+          setAccount(null);
+          goBack("account");
+        }}
         onSlotLost={(message) => {
           setSlot(null);
           setSlotNotice(message);

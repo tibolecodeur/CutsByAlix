@@ -74,7 +74,7 @@ reset role;
 -- 2. Connecté SANS ligne dans admins : RIEN, nulle part.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 
 select is(pg_temp.visible(),
   'services=0 locations=0 availabilities=0 admins=0',
@@ -130,7 +130,7 @@ reset role;
 -- 3. Admin : tout, sauf l'écriture de admins via l'API et l'adresse privée des lieux.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 
 select is(pg_temp.visible(),
   'services=2 locations=1 availabilities=1 admins=1',
@@ -168,6 +168,8 @@ select is(
   (select count(*) from pg_policies
     where schemaname in ('public', 'storage')
       and 'authenticated' = any (roles)
+      -- Une policy RESTRICTIVE « tout refuser » (customers, ADR 0016) n'ouvre rien.
+      and not (permissive = 'RESTRICTIVE' and qual = 'false' and with_check = 'false')
       and coalesce(qual, '') not like '%is_admin()%'
       and coalesce(with_check, '') not like '%is_admin()%'
       and (schemaname = 'public' or qual like '%gallery%' or with_check like '%gallery%')),

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { Card } from "@/components/Card";
 import { cancelledLabel } from "@/features/admin/bookings";
 import type { AdminBooking } from "@/features/admin/data";
-import { formatLongDay, formatTime } from "@/lib/dates";
+import { formatDate, formatLongDay, formatTime } from "@/lib/dates";
 
 /**
  * Un rendez-vous dans une liste : heure, client, prestation et ville. Pas de téléphone ni
@@ -11,9 +11,15 @@ import { formatLongDay, formatTime } from "@/lib/dates";
 export function AdminBookingCard({
   booking,
   showDay = false,
+  showYear = false,
+  hideName = false,
 }: {
   booking: AdminBooking;
   showDay?: boolean;
+  /** Date courte avec l'année (« 13 oct. 2026 ») : historique d'un client sur 2 ans. */
+  showYear?: boolean;
+  /** Sur la fiche d'un client, son nom sur chaque carte ne dit rien de plus. */
+  hideName?: boolean;
 }) {
   const cancelled = booking.status === "cancelled";
   const hours = `${formatTime(booking.startsAt)} – ${formatTime(booking.endsAt)}`;
@@ -24,14 +30,19 @@ export function AdminBookingCard({
         className="link flex min-h-tap flex-col justify-center"
       >
         <span className={cancelled ? "text-xl font-bold line-through" : "text-xl font-bold"}>
-          {showDay && (
-            <span className="first-letter:uppercase">{formatLongDay(booking.startsAt)}, </span>
-          )}
+          {showDay &&
+            (showYear ? (
+              <span>{formatDate(booking.startsAt)}, </span>
+            ) : (
+              <span className="first-letter:uppercase">{formatLongDay(booking.startsAt)}, </span>
+            ))}
           {hours}
         </span>
-        <span className="font-semibold">
-          {booking.firstName} {booking.lastName}
-        </span>
+        {!hideName && (
+          <span className="font-semibold">
+            {booking.firstName} {booking.lastName}
+          </span>
+        )}
       </Link>
       <p className="text-muted">
         {booking.serviceName} · {booking.locationLabel}

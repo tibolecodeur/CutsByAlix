@@ -1,24 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  contactFingerprint,
   isValidEmail,
   isValidName,
   isValidPhone,
+  nameError,
   normalizeEmail,
   normalizePhone,
-  validateContact,
-  type ContactForm,
 } from "@/features/booking/validation";
 
-const VALID: ContactForm = {
-  firstName: "Lucas",
-  lastName: "Martin",
-  phone: "06 39 98 00 02",
-  email: "",
-  consent: true,
-};
-
-describe("normalizePhone (copie de create_booking)", () => {
+describe("normalizePhone (copie de la base)", () => {
   it("retire les séparateurs et convertit +33 et 0033 en 0", () => {
     expect(normalizePhone("06 39.98-00 02")).toBe("0639980002");
     expect(normalizePhone("+33 6 39 98 00 02")).toBe("0639980002");
@@ -54,58 +44,11 @@ describe("email et noms", () => {
   });
 });
 
-describe("validateContact", () => {
-  it("ne renvoie aucune erreur pour un formulaire complet", () => {
-    expect(validateContact(VALID)).toEqual({});
-    expect(validateContact({ ...VALID, phone: "", email: "zoe@exemple.fr" })).toEqual({});
-  });
-
-  it("signale chaque champ manquant, au tutoiement", () => {
-    expect(
-      validateContact({ firstName: " ", lastName: "", phone: "", email: "", consent: false }),
-    ).toEqual({
-      firstName: "Indique ton prénom.",
-      lastName: "Indique ton nom.",
-      phone: "Laisse au moins un téléphone ou un email.",
-      consent: "Coche la case pour pouvoir réserver.",
-    });
-  });
-
-  it("signale un téléphone, un email ou un nom invalides", () => {
-    const errors = validateContact({
-      ...VALID,
-      firstName: "x".repeat(51),
-      lastName: "a=b",
-      phone: "123",
-      email: "pas-un-email",
-    });
-    expect(errors.firstName).toBe("50 caractères maximum.");
-    expect(errors.lastName).toMatch(/Évite/);
-    expect(errors.phone).toMatch(/numéro/);
-    expect(errors.email).toMatch(/email/);
-  });
-});
-
-describe("contactFingerprint (clé d'idempotence, ADR 0009)", () => {
-  it("ne change pas quand seule la mise en forme change (espaces, séparateurs, casse)", () => {
-    const base = { ...VALID, firstName: "Zoé", phone: "06 39 98 00 10", email: "Zoe@Example.test" };
-    const same = contactFingerprint(base);
-    expect(contactFingerprint({ ...base, firstName: " Zoé " })).toBe(same);
-    expect(contactFingerprint({ ...base, phone: "06.39.98.00.10" })).toBe(same);
-    expect(contactFingerprint({ ...base, phone: "+33 6 39 98 00 10" })).toBe(same);
-    expect(contactFingerprint({ ...base, email: " zoe@example.test " })).toBe(same);
-  });
-
-  it("ne dépend ni du consentement ni d'un champ resté vide", () => {
-    expect(contactFingerprint({ ...VALID, consent: false })).toBe(contactFingerprint(VALID));
-    expect(contactFingerprint({ ...VALID, email: "   " })).toBe(contactFingerprint(VALID));
-  });
-
-  it("change dès qu'une valeur envoyée à la base change", () => {
-    const same = contactFingerprint(VALID);
-    expect(contactFingerprint({ ...VALID, firstName: "Luca" })).not.toBe(same);
-    expect(contactFingerprint({ ...VALID, lastName: "Martins" })).not.toBe(same);
-    expect(contactFingerprint({ ...VALID, phone: "06 39 98 00 03" })).not.toBe(same);
-    expect(contactFingerprint({ ...VALID, email: "lucas@example.test" })).not.toBe(same);
+describe("nameError", () => {
+  it("signale un nom manquant, trop long ou avec des caractères refusés", () => {
+    expect(nameError("  ", "Indique ton nom.")).toBe("Indique ton nom.");
+    expect(nameError("a".repeat(51), "x")).toBe("50 caractères maximum.");
+    expect(nameError("<b>", "x")).toBe('Évite les caractères < > " et =.');
+    expect(nameError(" Zoé ", "x")).toBeUndefined();
   });
 });

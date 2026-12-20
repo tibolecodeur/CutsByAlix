@@ -95,8 +95,9 @@ select results_eq(
 
 -- ---------------------------------------------------------------------------
 -- 4. Fonctions exécutables (hors fonctions d'extensions) : (nom, anon, authenticated).
---    PUBLIC n'exécute rien ; les 5 RPC publiques sont à anon SEULEMENT ; les RPC admin_* à
---    authenticated SEULEMENT (puis require_admin() dans la fonction).
+--    PUBLIC n'exécute rien ; les 4 RPC publiques sont à anon SEULEMENT ; les RPC admin_* à
+--    authenticated SEULEMENT (puis require_admin() dans la fonction) ; les RPC de compte
+--    client (*_my_*) à authenticated SEULEMENT ; create_booking à PERSONNE (ADR 0016).
 -- ---------------------------------------------------------------------------
 select results_eq(
   $$
@@ -126,9 +127,12 @@ select results_eq(
     ('public.admin_delete_push_subscriptions', false, true),
     ('public.admin_gallery_orphans', false, true),
     ('public.admin_get_booking', false, true),
+    ('public.admin_get_customer', false, true),
+    ('public.admin_get_customer_bookings', false, true),
     ('public.admin_hide_gallery_item', false, true),
     ('public.admin_list_availabilities', false, true),
     ('public.admin_list_bookings', false, true),
+    ('public.admin_list_customers', false, true),
     ('public.admin_list_gallery_items', false, true),
     ('public.admin_move_gallery_item', false, true),
     ('public.admin_save_push_subscription', false, true),
@@ -136,10 +140,15 @@ select results_eq(
     ('public.admin_set_gallery_item_published', false, true),
     ('public.admin_update_gallery_item_alt', false, true),
     ('public.cancel_booking', true, false),
-    ('public.create_booking', true, false),
+    ('public.cancel_my_booking', false, true),
+    ('public.create_my_booking', false, true),
+    ('public.delete_my_account', false, true),
     ('public.get_available_days', true, false),
     ('public.get_available_slots', true, false),
-    ('public.get_booking', true, false)
+    ('public.get_booking', true, false),
+    ('public.get_my_profile', false, true),
+    ('public.list_my_bookings', false, true),
+    ('public.save_my_profile', false, true)
   $$,
   'EXECUTE : exactement la liste prévue, rien pour PUBLIC');
 

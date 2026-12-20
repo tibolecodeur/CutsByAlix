@@ -173,8 +173,13 @@ select set_eq(
         -- Notifications push (ADR 0012).
         'public.admin_save_push_subscription', 'public.admin_delete_push_subscription',
         'public.admin_delete_push_subscriptions',
-        'public.admin_send_test_push'],
-  'authenticated n''exécute que les fonctions admin et les 4 aides des policies');
+        'public.admin_send_test_push',
+        -- Comptes clients (ADR 0016) : fonctions du client et fiches admin.
+        'public.get_my_profile', 'public.save_my_profile', 'public.create_my_booking',
+        'public.list_my_bookings', 'public.cancel_my_booking', 'public.delete_my_account',
+        'public.admin_list_customers', 'public.admin_get_customer',
+        'public.admin_get_customer_bookings'],
+  'authenticated n''exécute que les fonctions admin, de compte client et les 4 aides des policies');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
@@ -203,7 +208,7 @@ reset role;
 -- 3. Connecté SANS ligne dans admins : « forbidden » partout, aucune donnée.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000002", "role": "authenticated", "amr": [{"method": "password"}]}';
 select throws_ok($$select * from public.admin_list_bookings('upcoming')$$, '42501', 'forbidden',
   'non-admin : ne liste pas les réservations');
 select throws_ok($$select * from public.admin_get_booking('60000000-0000-4000-8000-000000000001')$$,
@@ -225,7 +230,7 @@ select is((select status from public.bookings where id = '60000000-0000-4000-800
 -- 4. Admin : vraies fonctions (now()). Forme des réponses, pas d'accès direct.
 -- ---------------------------------------------------------------------------
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "30000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is((select count(*) from public.admin_list_bookings('upcoming')), 8::bigint,
   'admin : liste les réservations (toutes en 2030, donc à venir pour now())');
 select is(

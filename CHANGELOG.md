@@ -7,6 +7,19 @@ Ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Admin : onglet « Clients ». Alix voit la liste de ses clients (nombre de rendez-vous
+  honorés, dernier passage), cherche un client par nom, e-mail ou téléphone (« 06… » ou
+  « +33 6… »), et ouvre sa fiche :
+  coordonnées (appeler, SMS, e-mail), client depuis le…, rendez-vous à venir et historique
+  complet. Depuis un rendez-vous, « Voir la fiche client » mène à la fiche.
+- Comptes clients (ADR 0016, demande d'Alix) : réserver demande désormais un compte, ouvert
+  sans mot de passe par un code à 6 chiffres reçu par e-mail. Le client donne une seule fois
+  son prénom, son nom et, s'il veut, son téléphone. Nouvelle page « Mon compte » : rendez-vous
+  à venir (annuler, ajouter à l'agenda), historique, informations modifiables, déconnexion et
+  suppression du compte. Un captcha (Cloudflare Turnstile) protège l'envoi des codes. Côté
+  base : les rendez-vous sont liés au compte, la réservation sans compte est fermée, un compte
+  est supprimé 2 ans après son dernier rendez-vous (7 jours s'il n'a jamais été complété), et
+  l'admin n'est reconnu que connecté par mot de passe.
 - Réservation : bouton « Ajouter à mon agenda » sur l'écran de confirmation. Le téléphone
   ajoute le rendez-vous à son agenda (prestation, localité, lien Instagram pour l'adresse,
   rappel 2 h avant). Le fichier est créé dans le navigateur ; il ne contient pas le lien

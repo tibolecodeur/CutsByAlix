@@ -240,8 +240,18 @@ describe("getAdminBooking", () => {
       firstName: "Léa",
       phone: "0639980001",
       email: "lea@example.test",
+      // Base sans la migration …_admin_client_du_rdv : pas de colonne, donc pas de lien.
+      customerId: null,
     });
     expect(asCalls(calls)[0]).toEqual(["rpc", "admin_get_booking", { p_id: BOOKING_ROW.id }]);
+  });
+
+  it("RDV pris avec un compte : renvoie l'id du compte (lien vers la fiche client)", async () => {
+    mockSupabase({
+      data: [{ ...BOOKING_ROW, phone: null, email: null, customer_id: "c1" }],
+      error: null,
+    });
+    expect(await getAdminBooking(BOOKING_ROW.id)).toMatchObject({ customerId: "c1" });
   });
 
   it("inconnu → not_found (erreur de la base ou réponse vide)", async () => {

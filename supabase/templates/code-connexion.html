@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ton code CutsByAlix</title>
+  </head>
+  <!-- Modèle d'e-mail de Supabase Auth (ADR 0016) : code de connexion, aucun lien cliquable.
+       Sobre et sans image : lisible partout. {{ .Token }} est remplacé par le code. -->
+  <body
+    style="
+      margin: 0;
+      padding: 24px;
+      background: #ffffff;
+      color: #111111;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    "
+  >
+    <p style="margin: 0 0 16px; font-weight: bold">CutsByAlix</p>
+    <p style="margin: 0 0 16px">Voici ton code pour te connecter :</p>
+    <p style="margin: 0 0 16px; font-size: 32px; font-weight: bold; letter-spacing: 6px">
+      {{ .Token }}
+    </p>
+    <p style="margin: 0 0 16px">
+      Il est valable 10 minutes. Ne le donne à personne, même pas à Alix.
+    </p>
+    <p style="margin: 0; color: #5c5c5c">
+      Tu n'as rien demandé ? Ignore cet e-mail : sans le code, personne ne peut se connecter.
+    </p>
+  </body>
+</html>

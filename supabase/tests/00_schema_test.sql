@@ -59,16 +59,16 @@ select is(
   'les 5 RPC sont security definer avec search_path vide'
 );
 
--- anon n'exécute QUE ces cinq fonctions (public et private confondus).
+-- anon n'exécute QUE ces quatre fonctions (public et private confondus). Depuis les comptes
+-- clients (ADR 0016), create_booking n'est plus exécutable : il faut un compte pour réserver.
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname in ('public', 'private')
        and has_function_privilege('anon', p.oid, 'execute')$$,
   array[
-    'get_available_slots', 'get_available_days', 'create_booking', 'get_booking',
-    'cancel_booking'
+    'get_available_slots', 'get_available_days', 'get_booking', 'cancel_booking'
   ],
-  'anon n''exécute que les 5 RPC publiques'
+  'anon n''exécute que les 4 RPC publiques'
 );
 
 -- anon ne lit aucune table en entier (consigne 20 : gallery_items passe aux colonnes)...

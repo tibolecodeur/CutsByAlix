@@ -80,7 +80,7 @@ select results_eq(
   $$values ('active'), ('id'), ('public_label')$$,
   'connecté : lecture limitée à id, public_label, active');
 set local role authenticated;
-set local request.jwt.claims = '{"sub": "32000000-0000-4000-8000-000000000001", "role": "authenticated"}';
+set local request.jwt.claims = '{"sub": "32000000-0000-4000-8000-000000000001", "role": "authenticated", "amr": [{"method": "password"}]}';
 select is((select count(*) from public.locations), 0::bigint,
   'connecté non admin : ne voit aucun lieu');
 select throws_ok('select * from public.locations', '42501', null,

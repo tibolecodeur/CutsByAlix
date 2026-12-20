@@ -279,6 +279,195 @@ export async function mockAdminAuth(
 }
 
 // ---------------------------------------------------------------------------------------
+// Compte CLIENT simulé (ADR 0016) : connexion par code e-mail et RPC `*_my_*`. Identifiants
+// FICTIFS. Le code accepté est toujours E2E_CODE.
+// ---------------------------------------------------------------------------------------
+
+/** Code à 6 chiffres accepté par le faux serveur (tout autre code : « expiré »). */
+export const E2E_CODE = "123456";
+
+/** Client fictif (jamais un vrai e-mail ni un vrai uuid). */
+export const FAKE_CUSTOMER = {
+  id: "00000000-0000-4000-8000-0000000000c1",
+  email: "zoe@example.test",
+};
+
+/** Profil renvoyé par `get_my_profile` (format de la RPC). */
+export type ProfileRow = {
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  email: string;
+};
+
+export const E2E_PROFILE: ProfileRow = {
+  first_name: "Zoé",
+  last_name: "Durand",
+  phone: "0639980010",
+  email: FAKE_CUSTOMER.email,
+};
+
+export type CustomerAuthCalls = {
+  /** Demandes de code : e-mail et jeton du captcha (absent sans clé Turnstile). */
+  codeRequests: { email: string; captchaToken: string | undefined }[];
+  /** Codes saisis, dans l'ordre. */
+  verifications: string[];
+  /** Profils envoyés à `save_my_profile`. */
+  profileSaves: Record<string, unknown>[];
+  /** Ids envoyés à `cancel_my_booking`. */
+  cancellations: string[];
+  /** Nombre d'appels à `delete_my_account`. */
+  deletions: number;
+  /** Nombre de déconnexions. */
+  logouts: number;
+};
+
+/** Jeton d'accès au format JWT (signature factice), valable jusqu'en 2100 : `page.clock` n'y change rien. */
+function customerAccessToken(): string {
+  return [
+    base64url({ alg: "HS256", typ: "JWT" }),
+    base64url({
+      sub: FAKE_CUSTOMER.id,
+      email: FAKE_CUSTOMER.email,
+      role: "authenticated",
+      aud: "authenticated",
+      amr: [{ method: "otp", timestamp: 1 }],
+      exp: 4_102_444_800,
+    }),
+    "signature-factice",
+  ].join(".");
+}
+
+function customerSession() {
+  return {
+    access_token: customerAccessToken(),
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: 4_102_444_800,
+    refresh_token: "jeton-client-factice",
+    user: {
+      id: FAKE_CUSTOMER.id,
+      aud: "authenticated",
+      role: "authenticated",
+      email: FAKE_CUSTOMER.email,
+      email_confirmed_at: "2030-01-01T00:00:00Z",
+      app_metadata: { provider: "email" },
+      user_metadata: {},
+      created_at: "2030-01-01T00:00:00Z",
+    },
+  };
+}
+
+/**
+ * Faux Supabase Auth du client + ses RPC. `signedIn` : une session est déjà gardée dans le
+ * navigateur (clé `cutsbyalix-customer-auth`). `profile: null` : première connexion.
+ * `bookings` : lignes de `list_my_bookings`. Les autres RPC (`create_my_booking`) restent à
+ * simuler par chaque test avec `mockRpc`.
+ */
+export async function mockCustomerAuth(
+  page: Page,
+  {
+    signedIn = false,
+    profile = E2E_PROFILE,
+    bookings = [],
+  }: { signedIn?: boolean; profile?: ProfileRow | null; bookings?: unknown[] } = {},
+): Promise<CustomerAuthCalls> {
+  const calls: CustomerAuthCalls = {
+    codeRequests: [],
+    verifications: [],
+    profileSaves: [],
+    cancellations: [],
+    deletions: 0,
+    logouts: 0,
+  };
+  let currentProfile = profile;
+  const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({
+      status,
+      headers: corsHeaders(route),
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  const preflight = (route: Route) => route.fulfill({ status: 204, headers: corsHeaders(route) });
+
+  if (signedIn) {
+    await page.addInitScript((stored) => {
+      // Une seule fois par onglet : un test peut se déconnecter puis recharger la page.
+      // `window.name` survit aux navigations sans toucher aux stockages que les tests vérifient.
+      if (window.name === "e2e-customer-seeded") return;
+      window.name = "e2e-customer-seeded";
+      localStorage.setItem("cutsbyalix-customer-auth", stored);
+    }, JSON.stringify(customerSession()));
+  }
+
+  await page.route(/\/auth\/v1\/otp(\?|$)/, async (route) => {
+    if (route.request().method() === "OPTIONS") return preflight(route);
+    const body = route.request().postDataJSON() as {
+      email: string;
+      gotrue_meta_security?: { captcha_token?: string };
+    };
+    calls.codeRequests.push({
+      email: body.email,
+      captchaToken: body.gotrue_meta_security?.captcha_token,
+    });
+    return json(route, 200, {});
+  });
+
+  await page.route(/\/auth\/v1\/verify(\?|$)/, async (route) => {
+    if (route.request().method() === "OPTIONS") return preflight(route);
+    const { token } = route.request().postDataJSON() as { token: string };
+    calls.verifications.push(token);
+    if (token !== E2E_CODE) {
+      // Réponse réelle de Supabase pour un code faux ou expiré.
+      return json(route, 403, {
+        code: 403,
+        error_code: "otp_expired",
+        msg: "Token has expired or is invalid",
+      });
+    }
+    return json(route, 200, customerSession());
+  });
+
+  await page.route(/\/auth\/v1\/token(\?|$)/, async (route) => {
+    if (route.request().method() === "OPTIONS") return preflight(route);
+    return json(route, 200, customerSession());
+  });
+
+  await page.route(/\/auth\/v1\/user(\?|$)/, async (route) => {
+    if (route.request().method() === "OPTIONS") return preflight(route);
+    return json(route, 200, customerSession().user);
+  });
+
+  await page.route(/\/auth\/v1\/logout(\?|$)/, async (route) => {
+    if (route.request().method() === "OPTIONS") return preflight(route);
+    calls.logouts += 1;
+    return route.fulfill({ status: 204, headers: corsHeaders(route) });
+  });
+
+  await mockRpc(page, "get_my_profile", () => ({ body: currentProfile ? [currentProfile] : [] }));
+  await mockRpc(page, "save_my_profile", (args) => {
+    calls.profileSaves.push(args);
+    currentProfile = {
+      first_name: String(args.p_first_name).trim(),
+      last_name: String(args.p_last_name).trim(),
+      phone: args.p_phone === null ? null : String(args.p_phone).replace(/[\s.()-]/g, ""),
+      email: FAKE_CUSTOMER.email,
+    };
+    return { body: [currentProfile] };
+  });
+  await mockRpc(page, "list_my_bookings", () => ({ body: bookings }));
+  await mockRpc(page, "cancel_my_booking", (args) => {
+    calls.cancellations.push(String(args.p_id));
+    return { body: true };
+  });
+  await mockRpc(page, "delete_my_account", () => {
+    calls.deletions += 1;
+    return { body: true };
+  });
+  return calls;
+}
+
+// ---------------------------------------------------------------------------------------
 // Storage simulé (bucket privé « gallery ») : envoi, suppression, URL signées. Aucune vraie
 // photo : les images servies sont un PNG de 1 px généré, pas un fichier du dépôt.
 // ---------------------------------------------------------------------------------------
