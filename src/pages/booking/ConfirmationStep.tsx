@@ -7,6 +7,7 @@ import { isWithinCancelNotice } from "@/features/booking/notice";
 import { BOOKING_RULES } from "@/lib/bookingRules";
 import { LOCATION_NOTICE } from "@/lib/contact";
 import { formatLongDay, formatTime } from "@/lib/dates";
+import { AddToCalendarButton } from "@/pages/booking/AddToCalendarButton";
 import { BookingSummary } from "@/pages/booking/BookingSummary";
 import { StepFrame } from "@/pages/booking/StepFrame";
 
@@ -48,6 +49,13 @@ export function ConfirmationStep({ receipt, focusOnMount }: ConfirmationStepProp
           plus bas).
         </p>
       )}
+
+      {/* Juste sous le récapitulatif : c'est la trace du RDV que le client garde (consigne de
+          Thibault du 2026-12-17). Le lien d'annulation n'est PAS dans le fichier agenda. */}
+      <section aria-labelledby="calendar-title" className="flex flex-col gap-3">
+        <h3 id="calendar-title">Garde ton rendez-vous</h3>
+        <AddToCalendarButton event={receipt} />
+      </section>
 
       <section aria-labelledby="cancel-link-title" className="flex flex-col gap-3">
         <h3 id="cancel-link-title">Ton lien d'annulation</h3>
